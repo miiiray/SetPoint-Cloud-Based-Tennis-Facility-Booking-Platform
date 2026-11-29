@@ -11,7 +11,7 @@ MySQL 8.4 üzerinde tenis kortu rezervasyon sistemi: rezervasyon, katılımcıla
 |---|---|
 | `sql/` | Kurulum dosyaları (sırayla çalıştırılır) |
 | `sql/tests/` | Test dosyaları |
-| `docs/` | Tasarım kararları, açıklamalı SQL dokümanı, görev listesi, ER diyagramı |
+| `docs/` | Final ER diyagramı (Crow's Foot) |
 
 ## Kurulum (MySQL Workbench, root bağlantısı)
 
