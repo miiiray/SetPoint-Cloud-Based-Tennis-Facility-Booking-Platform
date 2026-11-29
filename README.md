@@ -32,6 +32,7 @@ Sıra önemlidir: test verisi trigger'lardan önce yüklenir; trigger'lar sadece
 | `tests/tutarlilik_kontrol.sql`, `tests/test_views.sql` | 03'ten sonra | Seed verisi tutarlı, view sonuçları doğru |
 | `tests/test_triggers.sql` | 03'ten sonra | 69/69 GEÇTİ; ROLLBACK ile kendini temizler |
 | `tests/test_procedures.sql` | 03'ten sonra | 28/28 GEÇTİ; veriyi değiştirir → sonra 01 → 02 → 03 |
+| `tests/test_br07_br18.sql` | 03'ten sonra | Check-in (SET TIMESTAMP ile) ve saat dilimi/para testleri: 5/5 GEÇTİ; ROLLBACK ile kendini temizler |
 | `tests/test_for_update.sql` | 03'ten sonra, iki ayrı bağlantıyla (root + `sp_elif`) adım adım | İkinci işlem bekler, sonra 'kort dolu' (1644); kilit bırakılmazsa 1205 |
 | `tests/test_roles.sql` | 1. bölüm root ile, 2. bölüm `sp_elif` bağlantısıyla tek tek | Tabloya yazma Error 1142, yetkisiz procedure Error 1370 |
 
