@@ -1,0 +1,30 @@
+{# Fatura. customer.py -> invoice: sp_my_invoice (sadece sahibi/katılımcı görebilir)
+   Tutarlar v_invoice_totals view'ından: fiyat × kişi × saat, KDV içinden ayrılır #}
+{% extends "site.html" %}
+{% set active = 'rez' %}
+{% block title %}{{ inv.Invoice_Number }}{% endblock %}
+{% block content %}
+<div style="max-width:620px;margin:0 auto">
+  <a href="/rezervasyonlarim" class="lbl">← Rezervasyonlarım</a>
+  <div class="card" style="margin-top:12px;padding:34px">
+    <div class="row" style="justify-content:space-between"><span class="logo"><span class="ball"></span> SetPoint Tenis Kulübü</span>
+      {% if inv.Payment_Status %}<span class="tag {{ DURUM[inv.Payment_Status][1] }}">{{ DURUM[inv.Payment_Status][0] }}</span>{% endif %}</div>
+    <div class="lbl" style="margin-top:24px">FATURA NO</div>
+    <div style="font-size:30px;font-weight:600">{{ inv.Invoice_Number }}</div>
+    <div class="lbl">Düzenlenme: {{ inv.Issued_At|tarih }}</div>
+    <table style="margin-top:18px">
+      <tr><td>Rezervasyon</td><td class="r">#{{ inv.Reservation_ID }} · {{ inv.Court_Name }}</td></tr>
+      <tr><td>Tarih</td><td class="r">{{ inv.Start_Time|tarih }} – {{ inv.End_Time|saat }}</td></tr>
+      <tr><td>Oyuncular</td><td class="r">{{ inv.Players }}</td></tr>
+      <tr><td>Birim fiyat</td><td class="r">{{ inv.Price_Per_Person_Hour|tl }} TL / kişi·saat</td></tr>
+      <tr><td>Kişi × Saat</td><td class="r">{{ inv.Player_Count }} × {{ inv.Duration_Hours }}</td></tr>
+      <tr><td>Matrah</td><td class="r">{{ inv.Net_Amount|tl }} TL</td></tr>
+      <tr><td>KDV %{{ (inv.Tax_Rate * 100)|int }}</td><td class="r">{{ inv.Tax_Amount|tl }} TL</td></tr>
+      <tr><td style="font-weight:700;font-size:18px">Toplam</td><td class="r" style="font-weight:700;font-size:22px">{{ inv.Grand_Total|tl }} TL</td></tr>
+      <tr><td>Ödeme</td><td class="r">{{ 'Online' if inv.Payment_Channel == 'Online' else 'Masada' }} · {{ 'Kart' if inv.Payment_Method == 'Card' else 'Nakit' }} · {{ inv.Paid_At|tarih }}</td></tr>
+      {% if inv.Refunded_At %}<tr><td>İade</td><td class="r">{{ inv.Refunded_At|tarih }}</td></tr>{% endif %}
+    </table>
+    <button class="btn o w" style="margin-top:20px" onclick="window.print()">Yazdır / PDF</button>
+  </div>
+</div>
+{% endblock %}

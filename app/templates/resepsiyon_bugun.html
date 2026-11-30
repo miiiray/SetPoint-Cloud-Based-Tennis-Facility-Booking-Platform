@@ -1,0 +1,73 @@
+{# Resepsiyon: günün takvimi. reception.py -> today_page
+   Kaynak: v_reservation_status + v_customers_masked (maskeli, KVKK) + v_checkin_status + v_payment_status + v_maintenance_list
+   Check-in butonu -> sp_check_in (15 dk kuralı trigger'da, BR-07). İptal butonu yok (BR-05, BR-14). #}
+{% extends "staff.html" %}
+{% set active = 'bugun' %}
+{% block title %}Bugün{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div><h1 class="h2">{{ 'Bugün · ' if is_today }}{{ day|gun }}</h1><p class="sub">Günün kort takvimi ve check-in.</p></div>
+  <form class="row" method="get"><input class="in" type="date" name="gun" value="{{ day.isoformat() }}" style="width:180px"><button class="btn o">Göster</button>
+    <a class="btn l" href="/resepsiyon/rezervasyon">+ Masada rezervasyon</a></form>
+</div>
+<div class="grid g4" style="margin-bottom:20px">
+  <div class="card"><div class="lbl">Rezervasyon</div><div class="kpi">{{ kpi.toplam }}</div></div>
+  <div class="card"><div class="lbl">Check-in yapılan</div><div class="kpi">{{ kpi.checkin }}</div></div>
+  <div class="card"><div class="lbl">Bekleyen</div><div class="kpi">{{ kpi.bekleyen }}</div></div>
+  <div class="card"><div class="lbl">Gelmedi</div><div class="kpi" style="color:#9A5B00">{{ kpi.gelmedi }}</div></div>
+</div>
+
+{# Zaman çizelgesi: her kort bir satır, 08-23 arası 15 saat. Konum = (saat - 8) / 15 #}
+<div class="card" style="position:relative">
+  <div class="tl-head"><div></div><div class="tl-hours">{% for h in range(8, 23) %}<span>{{ '%02d'|format(h) }}</span>{% endfor %}</div></div>
+  {% for c in courts %}
+  <div class="tl-row"><div style="font-weight:600">{{ c.Court_Name }}</div>
+    <div class="tl-track">
+      {% if c.Status == 'Closed' %}
+        <div class="tl-block" style="left:0;right:0;background:repeating-linear-gradient(45deg,#EEF1F5 0 10px,#F6F8FA 10px 20px);color:#6B7A90;display:grid;place-items:center;font-weight:600">Kullanıma kapalı</div>
+      {% endif %}
+      {% for m in maint if m.Court_ID == c.Court_ID %}
+        {% set a = m.Start_Time.hour + m.Start_Time.minute / 60 - 8 %}{% set b = m.End_Time.hour + m.End_Time.minute / 60 - 8 %}
+        <div class="tl-block" style="left:{{ a / 15 * 100 }}%;width:calc({{ (b - a) / 15 * 100 }}% - 6px);background:#FFF4C2;color:#7A5A00"><b>Bakım</b><br>{{ m.Reason_Name }}</div>
+      {% endfor %}
+      {% for r in rows if r.Court_ID == c.Court_ID and r.Status != 'Cancelled' %}
+        {% set a = r.Start_Time.hour - 8 %}
+        {% if r.Checked_In_At %}{% set st = ('#E3F4E8', '#1E7A3C', 'Check-in ✓ ' ~ (r.Checked_In_At|saat)) %}
+        {% elif r.Status == 'No_Show' %}{% set st = ('#FFF1DC', '#9A5B00', 'Gelmedi') %}
+        {% else %}{% set st = ('#E5EEFA', 'var(--blue)', 'Bekleniyor') %}{% endif %}
+        <div class="tl-block" style="left:{{ a / 15 * 100 }}%;width:calc({{ r.Duration_Hours / 15 * 100 }}% - 6px);background:{{ st[0] }};color:{{ st[1] }}" title="#{{ r.Reservation_ID }}">
+          <b>{{ r.First_Name }} {{ r.Last_Name[:1] }}. · {{ r.Player_Count }} kişi</b><br>{{ st[2] }}</div>
+      {% endfor %}
+    </div></div>
+  {% endfor %}
+  {% if is_today and 8 <= now.hour < 23 %}
+  <div class="tl-now" style="left:calc(24px + 150px + (100% - 48px - 150px) * {{ (now.hour + now.minute / 60 - 8) / 15 }})" aria-hidden="true"></div>
+  {% endif %}
+</div>
+
+<div class="card" style="margin-top:20px"><div class="h3">Rezervasyon listesi</div>
+<table>
+  <tr><th>NO</th><th>SAAT</th><th>KORT</th><th>MÜŞTERİ</th><th>İLETİŞİM</th><th>KİŞİ</th><th>ÖDEME</th><th>DURUM</th><th></th></tr>
+  {% for r in rows %}
+  <tr>
+    <td><b>#{{ r.Reservation_ID }}</b></td>
+    <td>{{ r.Start_Time|saat }}–{{ r.End_Time|saat }}</td>
+    <td>{{ (courts|selectattr('Court_ID', 'equalto', r.Court_ID)|first).Court_Name }}</td>
+    <td>{{ r.First_Name }} {{ r.Last_Name }}</td>
+    <td class="lbl">{{ r.Email_Masked }}<br>{{ r.Phone_Masked }}</td>
+    <td>{{ r.Player_Count }}</td>
+    <td>{% if r.Payment_Status %}<span class="tag {{ DURUM[r.Payment_Status][1] }}">{{ DURUM[r.Payment_Status][0] }}</span>{% endif %}</td>
+    <td>{% if r.Checked_In_At %}<span class="tag t-ok">Check-in {{ r.Checked_In_At|saat }}</span>{% else %}<span class="tag {{ DURUM[r.Status][1] }}">{{ DURUM[r.Status][0] }}</span>{% endif %}</td>
+    <td class="r"><div class="row" style="justify-content:flex-end">
+      {% if r.Status == 'Upcoming' and not r.Checked_In_At %}
+        <form class="inline" method="post" action="/resepsiyon/checkin/{{ r.Reservation_ID }}"><input type="hidden" name="gun" value="{{ day.isoformat() }}"><button class="btn l s">Check-in</button></form>
+      {% endif %}
+    </div></td>
+  </tr>
+  {% else %}
+  <tr><td colspan="9" class="empty">Bu gün için rezervasyon yok.</td></tr>
+  {% endfor %}
+</table>
+<p class="lbl" style="margin:14px 0 0">Müşteri bilgileri maskeli gösterilir (KVKK). Check-in başlangıçtan 15 dk önce açılır; bitişte check-in yoksa durum otomatik "Gelmedi" olur.</p>
+</div>
+{% endblock %}

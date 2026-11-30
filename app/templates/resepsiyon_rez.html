@@ -1,0 +1,66 @@
+{# Masada rezervasyon. reception.py -> desk_page / desk_book: sp_book_and_pay(..., 'Desk', Card/Cash, personel)
+   Yeni müşteri -> desk_register: sp_register_customer #}
+{% extends "staff.html" %}
+{% set active = 'masa' %}
+{% block title %}Masada rezervasyon{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1 class="h2">Masada rezervasyon</h1><p class="sub">Tesise gelen müşteri için kort ayır ve ödemeyi al.</p></div></div>
+<div class="grid side">
+  <div class="grid">
+    <div class="card"><div class="h3">1 · Müşteri</div>
+      <form class="row" method="get"><input class="in" name="ara" value="{{ ara }}" placeholder="Ad ya da soyad ile ara" style="flex:1"><button class="btn o">Ara</button></form>
+      {% if results %}
+      <table style="margin-top:10px"><tr><th>MÜŞTERİ</th><th>E-POSTA</th><th>TELEFON</th><th>DURUM</th><th></th></tr>
+        {% for c in results %}
+        <tr><td><b>{{ c.First_Name }} {{ c.Last_Name }}</b></td><td>{{ c.Email_Masked }}</td><td>{{ c.Phone_Masked }}</td>
+          <td><span class="tag {{ 't-ok' if c.Is_Active else 't-x' }}">{{ 'Aktif' if c.Is_Active else 'Pasif' }}</span></td>
+          <td class="r">{% if c.Is_Active %}<a class="btn s {{ '' if chosen and chosen.Customer_ID == c.Customer_ID else 'o' }}" href="?musteri={{ c.Customer_ID }}&ara={{ ara }}">Seç</a>{% endif %}</td></tr>
+        {% endfor %}</table>
+      {% elif ara %}<p class="lbl">Sonuç yok. Aşağıdan yeni müşteri kaydedebilirsin.</p>{% endif %}
+      {% if chosen %}<div class="flash ok" style="margin:14px 0 0"><b>✓</b><div>Seçilen müşteri: <b>{{ chosen.First_Name }} {{ chosen.Last_Name }}</b> · {{ chosen.Email_Masked }}</div></div>{% endif %}
+      <details style="margin-top:16px"><summary class="btn o s">+ Yeni müşteri kaydet</summary>
+        <form method="post" action="/resepsiyon/musteri" style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px">
+          <label>Ad<input class="in" name="ad" required></label><label>Soyad<input class="in" name="soyad" required></label>
+          <label>E-posta<input class="in" type="email" name="email" required></label><label>Telefon<input class="in" name="telefon" required placeholder="+905551112233"></label>
+          <label>Doğum tarihi<input class="in" type="date" name="dogum" required></label>
+          <div style="display:flex;align-items:flex-end"><button class="btn b w">Kaydet</button></div>
+        </form></details>
+    </div>
+    {% if chosen %}
+    <form class="card" method="post" action="/resepsiyon/rezervasyon" id="deskForm">
+      <input type="hidden" name="musteri" value="{{ chosen.Customer_ID }}">
+      <div class="h3">2 · Kort, saat ve ödeme</div>
+      <div class="grid g4">
+        <label>Kort<select class="in" name="kort" id="kort">{% for c in courts %}<option value="{{ c.Court_ID }}">{{ c.Court_Name }}</option>{% endfor %}</select></label>
+        <label>Tarih<input class="in" type="date" name="gun" value="{{ today }}" min="{{ today }}" required></label>
+        <label>Başlangıç<select class="in" name="saat">{% for h in range(8, 23) %}<option value="{{ h }}">{{ '%02d'|format(h) }}:00</option>{% endfor %}</select></label>
+        <label>Süre<select class="in" name="sure" id="sure"><option value="1">1 saat</option><option value="2">2 saat</option><option value="3">3 saat</option></select></label>
+      </div>
+      <div class="grid g3" style="margin-top:14px">
+        <input class="in k" type="email" name="k1" placeholder="Katılımcı 1 e-posta"><input class="in k" type="email" name="k2" placeholder="Katılımcı 2 e-posta"><input class="in k" type="email" name="k3" placeholder="Katılımcı 3 e-posta">
+      </div>
+      <div class="row" style="margin-top:16px">
+        <label style="flex-direction:row;align-items:center"><input type="radio" name="yontem" value="Card" checked> Kart</label>
+        <label style="flex-direction:row;align-items:center"><input type="radio" name="yontem" value="Cash"> Nakit</label>
+        <span style="margin-left:auto;font-size:22px;font-weight:700" id="tutar"></span>
+      </div>
+      <button class="btn l w" style="margin-top:16px">Rezervasyonu oluştur ve ödemeyi al</button>
+    </form>
+    <script>
+      const prices = {{ prices|tojson }};
+      const f = document.getElementById('deskForm');
+      function upd(){ const k = 1 + [...f.querySelectorAll('.k')].filter(i => i.value.trim()).length;
+        const t = prices[f.kort.value] * k * (+f.sure.value);
+        document.getElementById('tutar').textContent = t.toLocaleString('tr-TR', {minimumFractionDigits: 2}) + ' TL'; }
+      f.addEventListener('input', upd); upd();
+    </script>
+    {% endif %}
+  </div>
+  <aside class="card"><div class="h3">Hatırlatma</div>
+    <ul class="sub" style="padding-left:18px;margin:0;display:grid;gap:8px">
+      <li>Masada ödeme kart ya da nakit olabilir; ödemeyi alan personel olarak sen kaydedilirsin.</li>
+      <li>Katılımcılar üye olmalı, en fazla 3 kişi.</li>
+      <li>Dolu saat, bakım, kapalı kort gibi durumları veritabanı kontrol eder; ekranda mesaj olarak görürsün.</li>
+    </ul></aside>
+</div>
+{% endblock %}

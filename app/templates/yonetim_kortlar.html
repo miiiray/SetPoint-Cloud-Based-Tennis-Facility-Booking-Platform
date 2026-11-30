@@ -1,0 +1,38 @@
+{# Kortlar CRUD. manager.py: SELECT Courts + sp_add_court / sp_update_court / sp_set_court_status. Silme yok: kapatma (BR-16).
+   Hatalar: 1062 aynı ad, 3819 fiyat ≤ 0, 1644 ileri rezervasyonu olan kort kapatılamaz (BR-12) #}
+{% extends "staff.html" %}
+{% set active = 'kortlar' %}
+{% block title %}Kortlar{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1 class="h2">Kortlar</h1><p class="sub">Kort ekle, adını ve fiyatını güncelle, kapat ya da aç.</p></div></div>
+<div class="grid side">
+  <div class="card">
+    <table>
+      <tr><th>ID</th><th>KORT ADI</th><th>KİŞİ·SAAT FİYATI (TL)</th><th>YAKLAŞAN</th><th>DURUM</th><th></th></tr>
+      {% for c in courts %}
+      <tr>
+        <td>{{ c.Court_ID }}</td>
+        <td colspan="2">
+          <form class="row" method="post" action="/yonetim/kortlar/{{ c.Court_ID }}" style="flex-wrap:nowrap">
+            <input class="in" name="ad" value="{{ c.Court_Name }}" required style="flex:1.4" aria-label="Kort adı">
+            <input class="in" name="fiyat" value="{{ c.Price_Per_Person_Hour }}" required style="flex:1" aria-label="Fiyat">
+            <button class="btn o s">Kaydet</button></form></td>
+        <td>{{ c.Upcoming }}</td>
+        <td><span class="tag {{ DURUM[c.Status][1] }}">{{ DURUM[c.Status][0] }}</span></td>
+        <td class="r"><form class="inline" method="post" action="/yonetim/kortlar/{{ c.Court_ID }}/durum">
+          <input type="hidden" name="durum" value="{{ 'Closed' if c.Status == 'Active' else 'Active' }}">
+          <button class="btn {{ 'r' if c.Status == 'Active' else 'l' }} s">{{ 'Kapat' if c.Status == 'Active' else 'Aç' }}</button></form></td>
+      </tr>
+      {% endfor %}
+    </table>
+    <p class="lbl" style="margin:14px 0 0">Kort silinmez, kapatılır; geçmiş rezervasyon ve faturalar korunur. İleri tarihli rezervasyonu olan kort kapatılamaz. Fiyat değişikliği eski faturaları etkilemez.</p>
+  </div>
+  <div class="card"><div class="h3">Yeni kort</div>
+    <form class="stack" method="post" action="/yonetim/kortlar">
+      <label>Kort adı<input class="in" name="ad" required maxlength="40" placeholder="Kort 5 - Sert"><span class="hint">Kort türü adın içinde yazılır</span></label>
+      <label>Kişi başı saatlik fiyat (TL)<input class="in" name="fiyat" required placeholder="400"></label>
+      <label>Durum<select class="in" name="durum"><option value="Active">Açık</option><option value="Closed">Kapalı</option></select></label>
+      <button class="btn b">Ekle</button>
+    </form></div>
+</div>
+{% endblock %}

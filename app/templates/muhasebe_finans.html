@@ -1,0 +1,42 @@
+{# Finans raporu (canlı panel), Accounting ve Manager ortak (BR-19).
+   accounting.py -> finance_data: v_finance_daily (günlük), v_finance_monthly (aylık), aylıktan yıllık #}
+{% extends "staff.html" %}
+{% set active = 'finans' %}
+{% block title %}Finans raporu{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1 class="h2">Finans raporu</h1><p class="sub">Günlük, aylık ve yıllık tahsilat, iade, net tahsilat ve KDV. Veriler her açılışta view'lardan canlı okunur.</p></div>
+  <a class="btn o" href="{{ csv_url }}">CSV indir</a></div>
+<div class="grid g4" style="margin-bottom:20px">
+  <div class="card"><div class="lbl">Bu ay tahsilat</div><div class="kpi">{{ (m.Collected if m else 0)|tl }} TL</div></div>
+  <div class="card"><div class="lbl">Bu ay iade</div><div class="kpi" style="color:#A32020">−{{ (m.Refunded if m else 0)|tl }} TL</div></div>
+  <div class="card"><div class="lbl">Net</div><div class="kpi">{{ (m.Net_Collected if m else 0)|tl }} TL</div></div>
+  <div class="card"><div class="lbl">Net KDV</div><div class="kpi">{{ (m.Net_Tax if m else 0)|tl }} TL</div></div>
+</div>
+<div class="grid" style="grid-template-columns:1.3fr 1fr">
+  <div class="card" style="grid-column:1/3"><div class="h3">Yıllık</div>
+    <table><tr><th>YIL</th><th class="r">TAHSİLAT</th><th class="r">İADE</th><th class="r">NET TAHSİLAT</th><th class="r">NET KDV</th></tr>
+      {% for y in yearly %}<tr><td><b>{{ y.Year }}</b></td><td class="r">{{ y.Collected|tl }} TL</td><td class="r" style="color:#A32020">−{{ y.Refunded|tl }} TL</td><td class="r"><b>{{ y.Net_Collected|tl }} TL</b></td><td class="r">{{ y.Net_Tax|tl }} TL</td></tr>{% endfor %}
+    </table></div>
+  <div class="card"><div class="row" style="justify-content:space-between"><div class="h3">Aylık tahsilat ve iade</div>
+      <span class="lbl"><span style="display:inline-block;width:10px;height:10px;background:var(--blue);border-radius:3px"></span> Net &nbsp; <span style="display:inline-block;width:10px;height:10px;background:#F2B8B8;border-radius:3px"></span> İade</span></div>
+    <div class="bars">
+      {% for x in monthly %}
+      <div class="bar"><span style="font-size:12px;font-weight:600">{{ (x.Collected / 1000)|round(1) }}K</span>
+        <div style="width:100%;display:flex;flex-direction:column;justify-content:flex-end;height:180px;gap:2px">
+          <div style="height:{{ x.Refunded|float / peak * 180 }}px;background:#F2B8B8;border-radius:6px 6px 0 0"></div>
+          <div class="col" style="height:{{ x.Net_Collected|float / peak * 180 }}px"></div></div>
+        <span class="lbl">{{ x.Month }}</span></div>
+      {% else %}<p class="empty">Henüz ödeme yok.</p>{% endfor %}
+    </div></div>
+  <div class="card"><div class="h3">Aylık</div>
+    <div style="max-height:300px;overflow:auto"><table style="font-size:14px">
+      <tr><th>AY</th><th class="r">TAHSİLAT</th><th class="r">İADE</th><th class="r">NET</th><th class="r">KDV</th></tr>
+      {% for x in monthly|reverse %}<tr><td style="white-space:nowrap"><b>{{ x.Month }}</b></td><td class="r">{{ x.Collected|tl }}</td><td class="r" style="color:#A32020">−{{ x.Refunded|tl }}</td><td class="r"><b>{{ x.Net_Collected|tl }}</b></td><td class="r">{{ x.Net_Tax|tl }}</td></tr>{% endfor %}
+    </table></div></div>
+  <div class="card" style="grid-column:1/3"><div class="h3">Günlük (son 31 gün)</div>
+    <div style="max-height:300px;overflow:auto"><table>
+      <tr><th>GÜN</th><th class="r">TAHSİLAT</th><th class="r">İADE</th><th class="r">NET</th><th class="r">KDV</th></tr>
+      {% for d in daily %}<tr><td><b>{{ d.Event_Date|gun }}</b></td><td class="r">{{ d.Collected|tl }}</td><td class="r" style="color:#A32020">−{{ d.Refunded|tl }}</td><td class="r"><b>{{ d.Net_Collected|tl }}</b></td><td class="r">{{ d.Net_Tax|tl }}</td></tr>{% endfor %}
+    </table></div></div>
+</div>
+{% endblock %}

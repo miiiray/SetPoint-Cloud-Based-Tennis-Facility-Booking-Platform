@@ -1,0 +1,21 @@
+{# Müşteri sayfalarının ortak üst menüsü #}
+{% extends "_layout.html" %}
+{% block body %}
+<header class="top"><div class="in-top">
+  <a class="logo" href="/"><span class="ball"></span> SetPoint</a>
+  <nav aria-label="Müşteri menüsü">
+    <a href="/kort-ayir" class="{{ 'on' if active == 'ayir' }}">Kort ayır</a>
+    <a href="/rezervasyonlarim" class="{{ 'on' if active == 'rez' }}">Rezervasyonlarım</a>
+    <a href="/profil" class="{{ 'on' if active == 'profil' }}">Profilim</a>
+  </nav>
+  <div class="row">
+    {% if user %}<span class="lbl">{{ user.name }}</span>
+    <span class="avatar" aria-hidden="true">{{ user.name.split()[0][0] }}{{ user.name.split()[-1][0] }}</span>
+    <a class="btn o s" href="/cikis">Çıkış</a>{% endif %}
+  </div>
+</div></header>
+<main class="wrap">
+  {% include "_flash.html" %}
+  {% block content %}{% endblock %}
+</main>
+{% endblock %}

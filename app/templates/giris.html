@@ -1,0 +1,25 @@
+{# Giriş: müşteri ya da personel. public.py -> login: sp_get_customer_login / sp_get_staff_login + bcrypt #}
+{% extends "_layout.html" %}
+{% block title %}Giriş yap{% endblock %}
+{% block body %}
+<div style="min-height:100vh;display:grid;place-items:center;background:radial-gradient(90% 80% at 30% 40%,#2B70BA,#134485);padding:20px">
+  <div class="card" style="width:min(460px,100%);padding:34px">
+    <a class="logo" href="/"><span class="ball"></span> SetPoint</a>
+    <h1 class="h2" style="margin:22px 0 6px">Giriş yap</h1>
+    <p class="sub" style="margin-bottom:18px">{{ 'Personel hesabınla kendi paneline gir.' if tur == 'personel' else 'Rezervasyonlarını görmek ve kort ayırmak için.' }}</p>
+    {% include "_flash.html" %}
+    <div class="row" style="background:var(--bg);border-radius:999px;padding:4px;margin-bottom:18px">
+      <a class="btn s {{ '' if tur != 'personel' else 'o' }}" style="flex:1;{{ 'border:0' if tur == 'personel' }}" href="/giris?tur=musteri&next={{ next }}">Müşteri</a>
+      <a class="btn s {{ '' if tur == 'personel' else 'o' }}" style="flex:1;{{ 'border:0' if tur != 'personel' }}" href="/giris?tur=personel">Personel</a>
+    </div>
+    <form class="stack" method="post" action="/giris">
+      <input type="hidden" name="tur" value="{{ tur }}"><input type="hidden" name="next" value="{{ next }}">
+      <label>E-posta<input class="in" type="email" name="email" required autocomplete="username" placeholder="ornek@mail.com"></label>
+      <label>Şifre<input class="in" type="password" name="sifre" required autocomplete="current-password"></label>
+      <button class="btn b w">Giriş yap</button>
+    </form>
+    {% if tur != 'personel' %}<p style="text-align:center;margin:16px 0 0">Hesabın yok mu? <a href="/uye-ol" style="font-weight:600">Üye ol</a></p>
+    {% else %}<p class="lbl" style="text-align:center;margin:16px 0 0">Reception, Accounting ve Manager kendi paneline yönlenir.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

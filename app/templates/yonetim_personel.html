@@ -1,0 +1,43 @@
+{# Personel CRUD. manager.py: v_staff_list + sp_add_staff / sp_update_staff / sp_set_staff_active. Silme yok, pasif yapılır (BR-16).
+   Hatalar: 1062 aynı e-posta, 1644 son aktif Manager (BR-15) #}
+{% extends "staff.html" %}
+{% set active = 'personel' %}
+{% block title %}Personel{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1 class="h2">Personel</h1><p class="sub">Personel ekle, bilgilerini ve rolünü değiştir, pasif yap.</p></div></div>
+<div class="grid side">
+  <div class="card"><table>
+    <tr><th>AD SOYAD</th><th>E-POSTA</th><th>ROL</th><th>DURUM</th><th></th></tr>
+    {% for s in staff %}
+    <tr style="{{ 'opacity:.55' if not s.Is_Active }}"><td><b>{{ s.First_Name }} {{ s.Last_Name }}</b></td><td>{{ s.Email }}</td><td>{{ s.Role }}</td>
+      <td><span class="tag {{ 't-ok' if s.Is_Active else 't-x' }}">{{ 'Aktif' if s.Is_Active else 'Pasif' }}</span></td>
+      <td class="r"><div class="row" style="justify-content:flex-end"><a class="btn o s" href="?duzenle={{ s.Staff_ID }}">Düzenle</a>
+        <form class="inline" method="post" action="/yonetim/personel/{{ s.Staff_ID }}/durum"><input type="hidden" name="aktif" value="{{ 0 if s.Is_Active else 1 }}">
+          <button class="btn {{ 'r' if s.Is_Active else 'l' }} s">{{ 'Pasif yap' if s.Is_Active else 'Aktif yap' }}</button></form></div></td></tr>
+    {% endfor %}
+  </table>
+  <p class="lbl" style="margin:14px 0 0">Personel silinmez; geçmiş check-in, ödeme ve iade kayıtları ona bağlıdır. Sistemde en az bir aktif Manager kalmalıdır.</p></div>
+  <div class="card">
+    {% if edit %}
+    <div class="h3">Düzenle · {{ edit.First_Name }} {{ edit.Last_Name }}</div>
+    <form class="stack" method="post" action="/yonetim/personel/{{ edit.Staff_ID }}">
+      <label>Ad<input class="in" name="ad" required value="{{ edit.First_Name }}"></label>
+      <label>Soyad<input class="in" name="soyad" required value="{{ edit.Last_Name }}"></label>
+      <label>E-posta<input class="in" type="email" name="email" required value="{{ edit.Email }}"></label>
+      <label>Rol<select class="in" name="rol">{% for r in ['Reception','Accounting','Manager'] %}<option {{ 'selected' if r == edit.Role }}>{{ r }}</option>{% endfor %}</select></label>
+      <button class="btn b">Kaydet</button><a class="btn o" href="/yonetim/personel">Vazgeç</a>
+    </form>
+    {% else %}
+    <div class="h3">Yeni personel</div>
+    <form class="stack" method="post" action="/yonetim/personel">
+      <label>Ad<input class="in" name="ad" required></label>
+      <label>Soyad<input class="in" name="soyad" required></label>
+      <label>E-posta<input class="in" type="email" name="email" required></label>
+      <label>Rol<select class="in" name="rol"><option>Reception</option><option>Accounting</option><option>Manager</option></select></label>
+      <label>Geçici şifre<input class="in" type="password" name="sifre" required minlength="8"></label>
+      <button class="btn b">Ekle</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

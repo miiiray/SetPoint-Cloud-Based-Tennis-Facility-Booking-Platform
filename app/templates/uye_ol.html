@@ -1,0 +1,29 @@
+{# Üye ol. public.py -> register: bcrypt hash + sp_register_customer
+   Hatalar: 1062 aynı e-posta/telefon, 1644 16 yaş (BR-04), 3819 telefon formatı #}
+{% extends "_layout.html" %}
+{% block title %}Üye ol{% endblock %}
+{% block body %}
+<div style="display:grid;grid-template-columns:1fr 1fr;min-height:100vh">
+  <div style="background:radial-gradient(90% 80% at 30% 40%,#2B70BA,#134485);color:#fff;padding:48px;position:relative;overflow:hidden">
+    <a class="logo" href="/" style="color:#fff"><span class="ball"></span> SetPoint</a>
+    <h1 style="font-weight:400;font-size:60px;letter-spacing:-2px;line-height:1.05;margin:140px 0 16px">Kortun seni<br>bekliyor.</h1>
+    <p style="color:#C9D6E6;font-size:17px;max-width:420px">Üye ol, kortunu seç, arkadaşlarını ekle. Faturan otomatik oluşur.</p>
+    <div aria-hidden="true" style="position:absolute;right:-120px;bottom:-140px;width:460px;height:460px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#F2FF7A,#C6D923 60%,#8FA010)"></div>
+  </div>
+  <div style="padding:60px 70px;background:#fff">
+    <h2 class="h2">Üye ol</h2><p class="sub">Zaten üye misin? <a href="/giris" style="font-weight:600">Giriş yap</a></p>
+    {% if error %}<div class="flash err" role="alert" style="margin-top:20px"><b>!</b><div>{{ error }}</div></div>{% endif %}
+    <form method="post" action="/uye-ol" style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:24px">
+      <label>Ad<input class="in" name="ad" required maxlength="50" value="{{ form.get('ad', '') }}"></label>
+      <label>Soyad<input class="in" name="soyad" required maxlength="50" value="{{ form.get('soyad', '') }}"></label>
+      <label style="grid-column:1/3">E-posta<input class="in" type="email" name="email" required maxlength="254" value="{{ form.get('email', '') }}"></label>
+      <label>Telefon<input class="in" name="telefon" required placeholder="+905551112233" value="{{ form.get('telefon', '') }}"><span class="hint">+90 ile başlamalı</span></label>
+      <label>Doğum tarihi<input class="in" type="date" name="dogum" required value="{{ form.get('dogum', '') }}"><span class="hint">En az 16 yaş</span></label>
+      <label>Şifre<input class="in" type="password" name="sifre" required minlength="8" autocomplete="new-password"></label>
+      <label>Şifre (tekrar)<input class="in" type="password" name="sifre2" required minlength="8" autocomplete="new-password"></label>
+      <label style="grid-column:1/3;flex-direction:row;align-items:center;font-weight:500"><input type="checkbox" name="kvkk" value="1" style="width:20px;height:20px"> KVKK aydınlatma metnini okudum, kişisel verilerimin işlenmesini kabul ediyorum.</label>
+      <button class="btn b" style="grid-column:1/3">Üye ol</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

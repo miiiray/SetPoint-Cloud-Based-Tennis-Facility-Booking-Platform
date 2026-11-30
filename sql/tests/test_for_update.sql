@@ -8,7 +8,7 @@
 --   Pencere A: SetPoint Local (root)
 --   Pencere B: SetPoint - Elif (Reception)  [sp_book_and_pay çalıştırma yetkisi var]
 -- Komutlar TEK TEK çalıştırılır (Shift+Cmd+Enter), sıra önemlidir.
--- Veriyi değiştirir: test sonunda 01 -> 02 -> 03 ile temizleyin.
+-- Veriyi değiştirir: test sonunda 01 -> 02 -> 02b ile temizleyin.
 -- =========================================
 
 -- ---------- TEST 1: ikinci işlem bekler, sonra reddedilir ----------
@@ -42,7 +42,7 @@ SELECT Court_ID, Court_Name FROM Courts WHERE Court_ID = 2 FOR UPDATE;
 -- [A-4] Pencere A: kilidi bırak ve kontrol et
 ROLLBACK;
 SELECT
-  (SELECT COUNT(*) FROM Reservations)                       AS Rezervasyon_25,   -- 24 seed + A'nın 1 kaydı
-  (SELECT Last_Number FROM Document_Sequences)              AS Fatura_Sayaci_24, -- B'nin denemeleri numara harcamadı
+  (SELECT COUNT(*) FROM Reservations)                       AS Rezervasyon_65,   -- 64 seed + A'nın 1 kaydı
+  (SELECT Last_Number FROM Document_Sequences)              AS Fatura_Sayaci_64, -- B'nin denemeleri numara harcamadı
   (SELECT COUNT(*) FROM Reservations
    WHERE Court_ID = 2 AND Start_Time = '2026-12-22 14:00:00') AS O_Saatte_Rez_1;  -- çift rezervasyon yok

@@ -1,0 +1,25 @@
+{# Profil. customer.py -> sp_get_customer_profile / sp_update_customer (UPDATE) / sp_deactivate_customer #}
+{% extends "site.html" %}
+{% set active = 'profil' %}
+{% block title %}Profilim{% endblock %}
+{% block content %}
+<div style="max-width:900px;margin:0 auto">
+  <div class="pagehead"><div><h1 class="h2">Profilim</h1><p class="sub">Bilgilerini güncelle ya da hesabını kapat.</p></div></div>
+  <div class="card"><div class="h3">Kişisel bilgiler</div>
+    <form method="post" action="/profil" style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+      <label>Ad<input class="in" name="ad" required value="{{ p.First_Name }}"></label>
+      <label>Soyad<input class="in" name="soyad" required value="{{ p.Last_Name }}"></label>
+      <label>E-posta<input class="in" type="email" name="email" required value="{{ p.Email }}"></label>
+      <label>Telefon<input class="in" name="telefon" required value="{{ p.Phone }}"><span class="hint">+90 ile başlamalı</span></label>
+      <label>Doğum tarihi<input class="in" value="{{ p.Date_of_Birth|gun }}" disabled style="background:var(--bg)"></label>
+      <label>Üyelik<input class="in" value="{{ p.Registered_At|gun }}" disabled style="background:var(--bg)"></label>
+      <button class="btn b" style="grid-column:1/3">Kaydet</button>
+    </form>
+  </div>
+  <div class="card" style="margin-top:20px;border:1.5px solid #F2B8B8">
+    <div class="h3" style="color:#A32020">Hesabı kapat</div>
+    <p class="sub" style="margin:0 0 14px">Hesabın silinmez, pasif yapılır; geçmiş faturaların yasal olarak saklanır. İleri tarihli rezervasyonun varsa önce onu iptal etmelisin.</p>
+    <form method="post" action="/profil/pasif" onsubmit="return confirm('Hesabın pasif yapılsın mı?')"><button class="btn r">Hesabımı pasif yap</button></form>
+  </div>
+</div>
+{% endblock %}

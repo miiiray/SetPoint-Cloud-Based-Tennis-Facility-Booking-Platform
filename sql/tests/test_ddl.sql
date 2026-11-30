@@ -111,5 +111,5 @@ VALUES (1, 1, '2026-12-21 08:00:00', '2026-12-21 12:00:00', 1, 1);
 
 -- =========================================
 -- Testler bitti. Veritabanını temizlemek için
--- 01_schema_ddl.sql'i baştan çalıştırın, sonra 02_seed_data.sql.
+-- 01_schema_ddl.sql'i baştan çalıştırın, sonra 02_data_seed.sql ve 02b_logic.sql.
 -- =========================================

@@ -1,8 +1,9 @@
 -- =========================================
--- SetPoint - 04_queries.sql
+-- SetPoint - 03_business_queries.sql
 -- Rapor sorguları: tesis müdürünün soruları ve cevapları.
 -- Hiçbir sorgu veri değiştirmez (sadece SELECT).
--- Kurulumdan (01 -> 02 -> 03) sonra çalıştırılır.
+-- Kurulumdan (01 -> 02 -> 02b) sonra çalıştırılır. 7 sorgu: çoklu JOIN, GROUP BY/HAVING,
+-- RANK(), LAG(), SUM() OVER + PARTITION BY, CTE (WITH), HOUR() gruplama.
 -- =========================================
 USE setpoint;
 

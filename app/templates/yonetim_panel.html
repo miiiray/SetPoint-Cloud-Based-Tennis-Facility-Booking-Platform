@@ -1,0 +1,45 @@
+{# Yönetici paneli: canlı analitik. manager.py -> dashboard: 03_business_queries.sql'deki Q1-Q7 #}
+{% extends "staff.html" %}
+{% set active = 'panel' %}
+{% block title %}Panel{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1 class="h2">Panel</h1><p class="sub">Canlı veriler · sayfa her açıldığında MySQL'den okunur.</p></div><a class="btn o" href="/yonetim">↻ Yenile</a></div>
+<div class="grid g5" style="margin-bottom:20px">
+  <div class="card"><div class="lbl">Bu ay net gelir</div><div class="kpi">{{ kpi.net_ay|tl }} TL</div></div>
+  <div class="card"><div class="lbl">Bu ay rezervasyon</div><div class="kpi">{{ kpi.rez_ay }}</div></div>
+  <div class="card"><div class="lbl">İptal oranı</div><div class="kpi">%{{ kpi.iptal_orani or 0 }}</div></div>
+  <div class="card"><div class="lbl">Gelmeme</div><div class="kpi" style="color:#9A5B00">{{ kpi.gelmedi }}</div></div>
+  <div class="card"><div class="lbl">Aktif üye</div><div class="kpi">{{ kpi.aktif_uye }}</div></div>
+</div>
+<div class="grid g3">
+  <div class="card"><div class="h3">Kort bazında gelir</div>
+    {% for r in q2 %}<div style="margin-bottom:14px"><div class="row" style="justify-content:space-between;font-size:14px"><b>{{ r.Court_Name }}</b><span>{{ r.Revenue|tl }} TL · {{ r.Paid_Count }} rez.</span></div>
+      <div class="meter"><div style="width:{{ r.Revenue|float / max_rev * 100 }}%"></div></div></div>
+    {% else %}<p class="lbl">En az 3 ödenmiş rezervasyonu olan kort yok.</p>{% endfor %}
+    <p class="lbl">Q2 · GROUP BY + HAVING COUNT(*) ≥ 3</p></div>
+  <div class="card"><div class="h3">En çok harcayan üyeler</div>
+    <table>{% for r in q3 %}<tr><td><b>{{ r.Sira }}</b></td><td>{{ r.Musteri }}</td><td class="r"><b>{{ r.Toplam|tl }} TL</b></td></tr>{% endfor %}</table>
+    <p class="lbl" style="margin-top:10px">Q3 · RANK() OVER, eşitler aynı sırada</p></div>
+  <div class="card"><div class="h3">Saatlere göre yoğunluk</div>
+    <div class="bars" style="height:170px;gap:4px">
+      {% for x in hours %}<div class="bar"><div class="col" style="height:{{ x.n / max_hour * 140 + 2 }}px;background:{{ 'var(--lime)' if x.n == max_hour else '#B9CBE3' }}" title="{{ x.n }} rezervasyon"></div><span style="font-size:11px;color:#6B7A90">{{ x.h }}</span></div>{% endfor %}
+    </div><p class="lbl" style="margin-top:10px">Q7 · HOUR() ile gruplama</p></div>
+  <div class="card" style="grid-column:1/3"><div class="h3">Aylık net gelir ve değişim</div>
+    <div class="bars" style="height:190px">
+      {% for r in q4 %}<div class="bar"><span style="font-size:12px;font-weight:600">{{ r.Net_Collected|tl }}</span><div class="col" style="height:{{ r.Net_Collected|float / max_month * 130 }}px"></div>
+        <span class="lbl">{{ r.Month }}</span><span style="font-size:12px;font-weight:600;color:{{ '#6B7A90' if r.Change_Pct is none else ('#1E7A3C' if r.Change_Pct >= 0 else '#A32020') }}">{{ '—' if r.Change_Pct is none else ('+' if r.Change_Pct >= 0 else '') ~ r.Change_Pct ~ '%' }}</span></div>{% endfor %}
+    </div><p class="lbl" style="margin-top:10px">Q4 · LAG() OVER (önceki ay)</p></div>
+  <div class="card"><div class="h3">Gelmeyen üyeler</div>
+    <table>{% for r in q6 %}<tr><td>{{ r.Musteri }}</td><td class="r"><span class="tag t-ns">{{ r.Gelmedigi }}/{{ r.Toplam }} · %{{ r.Yuzde }}</span></td></tr>{% else %}<tr><td class="lbl">Gelmeyen yok.</td></tr>{% endfor %}</table>
+    <p class="lbl" style="margin-top:10px">Q6 · WITH (CTE)</p></div>
+  <div class="card" style="grid-column:1/3"><div class="h3">Yaklaşan rezervasyonlar</div>
+    <table><tr><th>NO</th><th>TARİH</th><th>KORT</th><th>MÜŞTERİ</th><th>KİŞİ</th><th>FATURA</th><th class="r">TUTAR</th></tr>
+      {% for r in q1 %}<tr><td><b>#{{ r.Reservation_ID }}</b></td><td>{{ r.Start_Time|tarih }}</td><td>{{ r.Court_Name }}</td><td>{{ r.Customer_Name }}</td><td>{{ r.Player_Count }}</td><td>{{ r.Invoice_Number }}</td><td class="r">{{ r.Grand_Total|tl }} TL</td></tr>
+      {% else %}<tr><td colspan="7" class="empty">Yaklaşan rezervasyon yok.</td></tr>{% endfor %}</table>
+    <p class="lbl" style="margin-top:10px">Q1 · çoklu JOIN</p></div>
+  <div class="card"><div class="h3">Son günler · ay içi birikim</div>
+    <table><tr><th>GÜN</th><th class="r">NET</th><th class="r">AY İÇİ</th></tr>
+      {% for r in q5 %}<tr><td>{{ r.Event_Date|gun }}</td><td class="r">{{ r.Net_Collected|tl }}</td><td class="r"><b>{{ r.Month_Running|tl }}</b></td></tr>{% endfor %}</table>
+    <p class="lbl" style="margin-top:10px">Q5 · SUM() OVER (PARTITION BY ay)</p></div>
+</div>
+{% endblock %}

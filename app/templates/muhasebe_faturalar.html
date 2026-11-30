@@ -1,0 +1,27 @@
+{# Faturalar (BR-14: Accounting faturaları görür). accounting.py -> invoices_page
+   Kaynak: v_invoice_totals (tutarlar view'da hesaplanır, BR-10) + v_payment_status + v_customers_masked (KVKK) #}
+{% extends "staff.html" %}
+{% set active = 'faturalar' %}
+{% block title %}Faturalar{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div><h1 class="h2">Faturalar</h1><p class="sub">Numaralar boşluksuz ve sıralı; fiyat, rezervasyon anındaki kopyadır. Fatura değiştirilemez ve silinemez.</p></div>
+  <form class="row" method="get"><select class="in" name="ay" style="width:160px" onchange="this.form.submit()">
+    {% for m in months %}<option value="{{ m.Ay }}" {{ 'selected' if m.Ay == ay }}>{{ m.Ay }}</option>{% endfor %}
+  </select></form>
+</div>
+<div class="grid g3" style="margin-bottom:20px">
+  <div class="card"><div class="lbl">{{ ay }} · Matrah</div><div class="kpi">{{ totals.Net_Amount|tl }} TL</div></div>
+  <div class="card"><div class="lbl">{{ ay }} · KDV</div><div class="kpi">{{ totals.Tax_Amount|tl }} TL</div></div>
+  <div class="card"><div class="lbl">{{ ay }} · Genel toplam</div><div class="kpi">{{ totals.Grand_Total|tl }} TL</div></div>
+</div>
+<div class="card"><table>
+  <tr><th>FATURA</th><th>TARİH</th><th>REZ.</th><th>MÜŞTERİ</th><th>KORT</th><th class="r">BİRİM</th><th class="r">KİŞİ×SAAT</th><th class="r">MATRAH</th><th class="r">KDV</th><th class="r">TOPLAM</th><th>ÖDEME</th></tr>
+  {% for r in rows %}
+  <tr><td><b>{{ r.Invoice_Number }}</b></td><td>{{ r.Issued_At|tarih }}</td><td>#{{ r.Reservation_ID }}</td><td>{{ r.Customer_Name }}</td><td>{{ r.Court_Name }}</td>
+    <td class="r">{{ r.Price_Per_Person_Hour|tl }}</td><td class="r">{{ r.Player_Count }}×{{ r.Duration_Hours }}</td>
+    <td class="r">{{ r.Net_Amount|tl }}</td><td class="r">{{ r.Tax_Amount|tl }}</td><td class="r"><b>{{ r.Grand_Total|tl }}</b></td>
+    <td>{% if r.Payment_Status %}<span class="tag {{ DURUM[r.Payment_Status][1] }}">{{ DURUM[r.Payment_Status][0] }}</span>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="11" class="empty">Bu ay fatura yok.</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

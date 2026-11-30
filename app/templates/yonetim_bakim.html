@@ -1,0 +1,45 @@
+{# Bakım. manager.py: v_maintenance_list, sp_create_maintenance (çakışanları iptal eder, BR-06; silinmiş sebep -> 1452),
+   sp_archive_maintenance (BR-13), bakım sebepleri: sp_add_reason / sp_set_reason_active / sp_delete_reason (kullanılmışsa 1451) #}
+{% extends "staff.html" %}
+{% set active = 'bakim' %}
+{% block title %}Bakım{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1 class="h2">Bakım</h1><p class="sub">Kortu belirli saatler için bakıma al. O saatlerdeki rezervasyonlar otomatik iptal edilir ve iadeleri muhasebeye düşer.</p></div></div>
+<div class="grid" style="grid-template-columns:400px 1fr;align-items:start">
+  <div class="card"><div class="h3">Yeni bakım</div>
+    <form class="stack" method="post" action="/yonetim/bakim" onsubmit="return confirm('Bu aralıktaki aktif rezervasyonlar iptal edilecek. Devam edilsin mi?')">
+      <label>Kort<select class="in" name="kort">{% for c in courts %}<option value="{{ c.Court_ID }}">{{ c.Court_Name }}</option>{% endfor %}</select></label>
+      <label>Sebep<select class="in" name="sebep">{% for r in reasons if r.Is_Active %}<option value="{{ r.Reason_ID }}">{{ r.Reason_Name }}</option>{% endfor %}</select></label>
+      <label>Başlangıç<input class="in" type="datetime-local" name="baslangic" id="mb_start" required>
+        <button type="button" class="btn o s" style="margin-top:6px;align-self:flex-start" onclick="simdi()">Acil: şu andan başlat</button></label>
+      <label>Bitiş<input class="in" type="datetime-local" name="bitis" required></label>
+      <button class="btn l">Bakımı oluştur</button>
+    </form>
+    <script>
+      // BR-13: acil bakım "şu andan itibaren" başlatılabilir
+      function simdi(){ const d = new Date(); d.setSeconds(0, 0);
+        const p = n => String(n).padStart(2, '0');
+        document.getElementById('mb_start').value = `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; }
+    </script></div>
+  <div class="grid">
+    <div class="card"><div class="h3">Bakım kayıtları</div>
+      <table><tr><th>NO</th><th>KORT</th><th>SEBEP</th><th>ARALIK</th><th>OLUŞTURAN</th><th></th></tr>
+        {% for b in blocks %}
+        <tr style="{{ 'opacity:.55' if b.Archived_At }}"><td>#{{ b.Block_ID }}</td><td><b>{{ b.Court_Name }}</b></td><td>{{ b.Reason_Name }}</td>
+          <td>{{ b.Start_Time|tarih }} – {{ b.End_Time|saat }}</td><td>{{ b.Created_By_Name }}</td>
+          <td class="r">{% if b.Archived_At %}<span class="tag t-x">Arşivlendi</span>{% else %}
+            <form class="inline" method="post" action="/yonetim/bakim/{{ b.Block_ID }}/arsiv"><button class="btn o s">Arşivle</button></form>{% endif %}</td></tr>
+        {% else %}<tr><td colspan="6" class="empty">Bakım kaydı yok.</td></tr>{% endfor %}
+      </table>
+      <p class="lbl" style="margin:12px 0 0">Bakım düzenlenmez ve silinmez; arşivlenir, gerekirse yenisi oluşturulur.</p></div>
+    <div class="card"><div class="row" style="justify-content:space-between"><div class="h3">Bakım sebepleri</div>
+        <form class="row" method="post" action="/yonetim/sebepler"><input class="in" name="ad" required placeholder="Yeni sebep" style="width:220px"><button class="btn o s">Ekle</button></form></div>
+      <table>{% for r in reasons %}
+        <tr><td>{{ r.Reason_Name }}</td><td><span class="tag {{ 't-ok' if r.Is_Active else 't-x' }}">{{ 'Aktif' if r.Is_Active else 'Pasif' }}</span></td>
+          <td class="r"><form class="inline" method="post" action="/yonetim/sebepler/{{ r.Reason_ID }}/durum"><input type="hidden" name="aktif" value="{{ 0 if r.Is_Active else 1 }}"><button class="btn o s">{{ 'Pasif yap' if r.Is_Active else 'Aktif yap' }}</button></form>
+            <form class="inline" method="post" action="/yonetim/sebepler/{{ r.Reason_ID }}/sil" onsubmit="return confirm('{{ r.Reason_Name }} silinsin mi?')"><button class="btn r s">Sil</button></form></td></tr>
+      {% endfor %}</table>
+      <p class="lbl" style="margin:12px 0 0">Hiç kullanılmamış sebep silinebilir. Bir bakımda kullanılmış sebep silinemez (geçmiş kayıt korunur); onu pasif yap.</p></div>
+  </div>
+</div>
+{% endblock %}

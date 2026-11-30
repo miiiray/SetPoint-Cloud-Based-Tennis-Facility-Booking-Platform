@@ -1,0 +1,37 @@
+{# Muhasebe: iadeler ve ödemeler. accounting.py -> refunds_page: v_pending_refunds + v_payment_status
+   "İadeyi onayla" -> sp_refund (BR-11) #}
+{% extends "staff.html" %}
+{% set active = 'iade' %}
+{% block title %}İadeler{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1 class="h2">İadeler ve ödemeler</h1><p class="sub">İptal edilmiş, ödenmiş ama henüz iade edilmemiş rezervasyonlar.</p></div></div>
+<div class="grid g3" style="margin-bottom:20px">
+  <div class="card"><div class="lbl">Bekleyen iade</div><div class="kpi">{{ kpi.adet }}</div></div>
+  <div class="card"><div class="lbl">Bekleyen tutar</div><div class="kpi">{{ kpi.tutar|tl }} TL</div></div>
+  <div class="card"><div class="lbl">Bu ay iade edilen</div><div class="kpi" style="color:#A32020">{{ kpi.ay_iade|tl }} TL</div></div>
+</div>
+<div class="card"><div class="h3">Bekleyen iadeler</div>
+<table>
+  <tr><th>REZ.</th><th>FATURA</th><th>MÜŞTERİ</th><th>İPTAL</th><th>SEBEP</th><th>ÖDEME</th><th>İADE TUTARI</th><th></th></tr>
+  {% for p in pending %}
+  <tr><td><b>#{{ p.Reservation_ID }}</b></td><td>{{ p.Invoice_Number }}</td><td>{{ p.Customer_Name }}</td><td>{{ p.Cancelled_At|tarih }}</td>
+    <td><span class="tag {{ 't-ns' if p.Cancel_Reason == 'Maintenance' else 't-x' }}">{{ {'Customer Request':'Müşteri talebi','Maintenance':'Bakım (tesis)','Other':'Diğer (tesis)'}[p.Cancel_Reason] }}</span></td>
+    <td>{{ 'Online' if p.Payment_Channel == 'Online' else 'Masa' }} · {{ 'Kart' if p.Payment_Method == 'Card' else 'Nakit' }}</td>
+    <td><b>{{ p.Refund_Amount|tl }} TL</b></td>
+    <td class="r"><form class="inline" method="post" action="/muhasebe/iade/{{ p.Payment_ID }}" onsubmit="return confirm('{{ p.Refund_Amount|tl }} TL iade onaylansın mı?')"><button class="btn l s">İadeyi onayla</button></form></td></tr>
+  {% else %}
+  <tr><td colspan="8" class="empty">Bekleyen iade yok.</td></tr>
+  {% endfor %}
+</table></div>
+<div class="card" style="margin-top:20px"><div class="h3">Son ödemeler</div>
+<table>
+  <tr><th>FATURA</th><th>REZ.</th><th>MÜŞTERİ</th><th>KORT</th><th>KANAL</th><th>TARİH</th><th>TUTAR</th><th>DURUM</th></tr>
+  {% for p in payments %}
+  <tr><td><b>{{ p.Invoice_Number }}</b></td><td>#{{ p.Reservation_ID }}</td><td>{{ p.Customer_Name }}</td><td>{{ p.Court_Name }}</td>
+    <td>{{ 'Online' if p.Payment_Channel == 'Online' else 'Masa' }} · {{ 'Kart' if p.Payment_Method == 'Card' else 'Nakit' }}</td>
+    <td>{{ p.Paid_At|tarih }}</td><td>{{ p.Amount|tl }} TL</td>
+    <td><span class="tag {{ DURUM[p.Payment_Status][1] }}">{{ DURUM[p.Payment_Status][0] }}</span></td></tr>
+  {% endfor %}
+</table>
+<p class="lbl" style="margin:14px 0 0">Fatura ve ödeme kayıtları değiştirilemez ve silinemez; iade ayrı bir kayıt olarak eklenir.</p></div>
+{% endblock %}

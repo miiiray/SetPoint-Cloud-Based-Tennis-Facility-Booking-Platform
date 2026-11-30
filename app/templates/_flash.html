@@ -1,0 +1,4 @@
+{# İşlem sonrası mesajlar: yeşil (ok) ya da kırmızı (err). Hata metni errors.py'den gelir. #}
+{% for f in flashes %}
+<div class="flash {{ f.kind }}" role="{{ 'alert' if f.kind == 'err' else 'status' }}"><b>{{ '!' if f.kind == 'err' else '✓' }}</b><div>{{ f.text }}</div></div>
+{% endfor %}

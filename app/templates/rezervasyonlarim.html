@@ -1,0 +1,44 @@
+{# Rezervasyonlarım. customer.py -> my_reservations: sp_my_reservations
+   İptal butonu -> cancel: sp_cancel_reservation (24 saat kuralı trigger'da, BR-05) #}
+{% extends "site.html" %}
+{% set active = 'rez' %}
+{% block title %}Rezervasyonlarım{% endblock %}
+{% block content %}
+<div class="pagehead">
+  <div><h1 class="h2">Rezervasyonlarım</h1><p class="sub">Durum her açılışta veritabanında canlı hesaplanır.</p></div>
+  <div class="row">
+    <a class="btn s {{ '' if not durum else 'o' }}" href="/rezervasyonlarim">Tümü</a>
+    <a class="btn s {{ '' if durum == 'yaklasan' else 'o' }}" href="?durum=yaklasan">Yaklaşan</a>
+    <a class="btn s {{ '' if durum == 'gecmis' else 'o' }}" href="?durum=gecmis">Geçmiş</a>
+  </div>
+</div>
+<div class="card">
+<table>
+  <tr><th>NO</th><th>KORT</th><th>TARİH</th><th>KİŞİ</th><th>TUTAR</th><th>DURUM</th><th>ÖDEME</th><th></th></tr>
+  {% for r in rows %}
+  <tr>
+    <td><b>#{{ r.Reservation_ID }}</b>{% if not r.Is_Owner %}<div class="lbl">katılımcı</div>{% endif %}</td>
+    <td>{{ r.Court_Name }}</td>
+    <td>{{ r.Start_Time|tarih }} – {{ r.End_Time|saat }}</td>
+    <td>{{ r.Player_Count }}</td>
+    <td>{{ r.Grand_Total|tl }} TL</td>
+    <td><span class="tag {{ DURUM[r.Status][1] }}">{{ DURUM[r.Status][0] }}</span></td>
+    <td>{% if r.Payment_Status %}<span class="tag {{ DURUM[r.Payment_Status][1] }}">{{ DURUM[r.Payment_Status][0] }}</span>{% endif %}</td>
+    <td class="r">
+      <div class="row" style="justify-content:flex-end">
+      {% if r.Invoice_Number %}<a class="btn o s" href="/fatura/{{ r.Reservation_ID }}">Fatura</a>{% endif %}
+      {% if r.can_cancel %}
+        <form class="inline" method="post" action="/rezervasyonlarim/{{ r.Reservation_ID }}/iptal" onsubmit="return confirm('#{{ r.Reservation_ID }} iptal edilsin mi?')"><button class="btn r s">İptal et</button></form>
+      {% elif r.Is_Owner and r.Status == 'Upcoming' %}
+        <span class="lbl">İptal süresi geçti</span>
+      {% endif %}
+      </div>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="8" class="empty">Henüz rezervasyonun yok. <a href="/kort-ayir">Hemen kort ayır</a></td></tr>
+  {% endfor %}
+</table>
+<p class="lbl" style="margin:14px 0 0">Rezervasyon değiştirilemez; iptal edip yenisini yapabilirsin. İptal, başlangıçtan en geç 24 saat önce yapılır.</p>
+</div>
+{% endblock %}

@@ -1,5 +1,13 @@
 -- =========================================
 -- SetPoint - 01_schema_ddl.sql
+-- 12 tablo: PK, FK, UNIQUE, CHECK, index. utf8mb4 (Türkçe karakterler), InnoDB (transaction, FK, kilit).
+-- Çalıştırma sırası: 01 -> 02 -> 02b -> 03
+--
+-- Referans kuralları (cascade rules): bütün FK'larda ON DELETE RESTRICT / ON UPDATE RESTRICT.
+-- Bilinçli tercih: CASCADE kullanılsaydı bir müşteri ya da kort silinince ona bağlı rezervasyon,
+-- fatura ve ödeme kayıtları da silinirdi; bu yasal kayıtların kaybı demektir (BR-16: rezervasyon,
+-- fatura, ödeme, iade ve bakım kayıtları hiçbir zaman silinmez). RESTRICT, bağlı kaydı olan satırın
+-- silinmesini MySQL Error 1451 ile reddeder; ana kayıtlar silinmez, pasif yapılır / kapatılır.
 -- =========================================
 DROP DATABASE IF EXISTS setpoint;
 CREATE DATABASE setpoint

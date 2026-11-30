@@ -1,0 +1,35 @@
+{# Personel panellerinin ortak sol menüsü. Menü, giriş yapan kişinin rolüne göre değişir. #}
+{% extends "_layout.html" %}
+{% block body %}
+{% set MENUS = {
+  'Reception':  [('/resepsiyon', 'Bugün', 'bugun'), ('/resepsiyon/rezervasyon', 'Masada rezervasyon', 'masa')],
+  'Accounting': [('/muhasebe', 'İadeler ve ödemeler', 'iade'), ('/muhasebe/faturalar', 'Faturalar', 'faturalar'),
+                 ('/muhasebe/finans', 'Finans raporu', 'finans')],
+  'Manager':    [('/yonetim', 'Panel', 'panel'), ('/yonetim/rezervasyonlar', 'Rezervasyonlar', 'rez'),
+                 ('/yonetim/finans', 'Finans raporu', 'finans'), ('/yonetim/kortlar', 'Kortlar', 'kortlar'),
+                 ('/yonetim/bakim', 'Bakım', 'bakim'), ('/yonetim/personel', 'Personel', 'personel'),
+                 ('/yonetim/musteriler', 'Müşteriler', 'musteriler')],
+} %}
+{% set DBUSER = {'Reception': 'sp_elif', 'Accounting': 'sp_zehra', 'Manager': 'sp_selin'} %}
+<div class="shell">
+  <aside class="sidebar">
+    <a class="logo" href="/" style="color:#fff;padding:0 8px 10px"><span class="ball"></span> SetPoint</a>
+    <div class="cap">{{ user.role|upper }} PANELİ</div>
+    <nav aria-label="Panel menüsü">
+    {% for href, label, key in MENUS[user.role] %}
+      <a class="item {{ 'on' if active == key }}" href="{{ href }}">{{ label }}</a>
+    {% endfor %}
+    </nav>
+    <div class="me">
+      <div class="row"><span class="avatar" style="background:var(--lime);color:var(--navy)">{{ user.name.split()[0][0] }}{{ user.name.split()[-1][0] }}</span>
+        <div><div style="font-weight:600">{{ user.name }}</div><div style="font-size:13px;color:#9FB3CC">{{ user.role }}</div></div></div>
+      <div style="font-size:12px;color:#7F93AD;margin-top:10px">MySQL hesabı: <b style="color:var(--lime)">{{ DBUSER[user.role] }}</b></div>
+      <a class="btn o s w" href="/cikis" style="color:#fff;border-color:rgba(255,255,255,.3);margin-top:12px">Çıkış</a>
+    </div>
+  </aside>
+  <main class="main">
+    {% include "_flash.html" %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% endblock %}

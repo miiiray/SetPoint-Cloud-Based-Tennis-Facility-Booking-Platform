@@ -1,0 +1,73 @@
+{# Ana sayfa. Kort kartları Courts tablosundan canlı gelir (public.py -> home). #}
+{% extends "_layout.html" %}
+{% block title %}Ana sayfa{% endblock %}
+{% block body %}
+<section class="hero">
+  {% include "_hero_bg.html" %}
+  <header>
+    <a class="logo" href="/" style="color:#fff"><span class="ball"></span> SetPoint</a>
+    <nav aria-label="Ana menü">
+      <a href="#kortlar">Kortlar</a><a href="#fiyatlar">Fiyatlar</a><a href="#nasil">Nasıl çalışır?</a>
+      {% if user and user.kind == 'customer' %}
+        <a class="pill ghost" href="/rezervasyonlarim">Rezervasyonlarım</a>
+        <a class="pill" href="/kort-ayir">Kort ayır</a>
+      {% elif user %}
+        <a class="pill" href="{{ {'Reception':'/resepsiyon','Accounting':'/muhasebe','Manager':'/yonetim'}[user.role] }}">Panelime git</a>
+      {% else %}
+        <a class="pill ghost" href="/giris">Giriş yap</a>
+        <a class="pill" href="/kort-ayir">Kort ayır</a>
+      {% endif %}
+    </nav>
+  </header>
+  <div style="position:relative;max-width:1280px;margin:0 auto;padding:90px 40px 140px">
+    <p class="rise" style="margin:0 0 18px;color:#C9D6E6">★ İstanbul · {{ courts|length }} kort · 08:00–23:00</p>
+    <h1 class="rise" style="margin:0;max-width:640px;font-weight:400;font-size:clamp(48px,6.4vw,92px);line-height:1.02;letter-spacing:-3px;animation-delay:.1s">Her sayıyı<br>hassasiyetle<br>oyna.</h1>
+    <p class="rise" style="max-width:480px;color:#DCE6F2;font-size:18px;margin:24px 0 32px;animation-delay:.2s">Kortunu seç, arkadaşlarını ekle, öde. Rezervasyonun ve faturan saniyeler içinde hazır.</p>
+    <div class="row rise" style="animation-delay:.3s"><a class="pill" href="/kort-ayir">Hemen kort ayır</a><a class="pill ghost" href="#kortlar">Kortları keşfet</a></div>
+  </div>
+  <div style="position:absolute;left:0;right:0;bottom:24px;max-width:1280px;margin:0 auto;padding:0 40px;display:flex;gap:40px;color:#DCE6F2;font-size:14px">
+    <span>Toprak, sert, kapalı ve çim</span><span>Kişi başı fiyat, KDV dahil</span><span>24 saat öncesine kadar ücretsiz iptal</span>
+  </div>
+</section>
+
+<section id="kortlar" class="wrap" style="padding-top:80px">
+  <h2 class="h2">Kortlarımız</h2>
+  <p class="sub">Bir korta tıkla, saat seçme ekranına geç.</p>
+  <div class="courts" style="margin-top:28px">
+    {% for c in courts %}
+    <a class="court {{ 'off' if c.Status == 'Closed' }}" href="/kort-ayir?kort={{ c.Court_ID }}" {% if c.Status == 'Closed' %}aria-disabled="true"{% endif %}>
+      <div class="sw" style="height:200px;background:{{ c.Court_Name|kort_rengi }}{% if c.Status == 'Closed' %};background-image:repeating-linear-gradient(45deg,rgba(0,0,0,.16) 0 8px,transparent 8px 16px){% endif %}"></div>
+      <div style="padding:12px 4px 2px;font-weight:600;font-size:18px">{{ c.Court_Name }}</div>
+      <div style="padding:0 4px;color:{{ '#6B7A90' if c.Status == 'Closed' else 'var(--blue)' }};font-weight:500">
+        {{ 'Kullanıma kapalı' if c.Status == 'Closed' else (c.Price_Per_Person_Hour|tl ~ ' TL / kişi·saat') }}</div>
+    </a>
+    {% endfor %}
+  </div>
+</section>
+
+<section id="fiyatlar" class="wrap">
+  <h2 class="h2">Fiyatlandırma</h2>
+  <div class="grid g3" style="margin-top:28px">
+    <div class="card"><div class="kpi">1–4 kişi</div><p class="sub">Rezervasyonu yapan + en fazla 3 arkadaş. Ücret kişi başı hesaplanır.</p></div>
+    <div class="card"><div class="kpi">1–3 saat</div><p class="sub">Tam saatte başlar, aynı gün biter. 08:00 – 23:00 arası.</p></div>
+    <div class="card"><div class="kpi">24 saat</div><p class="sub">Başlangıçtan 24 saat öncesine kadar iptal et, ödemen iade edilsin.</p></div>
+  </div>
+</section>
+
+<section id="nasil" class="wrap" style="padding-bottom:80px">
+  <h2 class="h2">Nasıl çalışır?</h2>
+  <div class="grid g4" style="margin-top:28px">
+    {% for n, t, d in [('01','Üye ol','16 yaşından büyük herkes üye olabilir.'),('02','Kortu ve saati seç','Dolu ve bakımdaki saatler kapalı görünür.'),('03','Arkadaşlarını ekle','Üye arkadaşlarını e-postasıyla ekle.'),('04','Öde ve oyna','Faturan otomatik oluşur; tesiste check-in yap.')] %}
+    <div class="card"><div style="font-size:28px;font-weight:600;color:var(--blue)">{{ n }}</div><div class="h3" style="margin:10px 0 4px">{{ t }}</div><p class="sub" style="margin:0">{{ d }}</p></div>
+    {% endfor %}
+  </div>
+</section>
+
+<footer style="background:var(--navy);color:#C9D6E6;padding:40px">
+  <div style="max-width:1280px;margin:0 auto;display:flex;justify-content:space-between;flex-wrap:wrap;gap:20px">
+    <a class="logo" href="/" style="color:#fff"><span class="ball"></span> SetPoint Tenis Kulübü</a>
+    <span>[ADRES] · [TELEFON] · info@setpoint.com</span>
+    <a href="/giris?tur=personel" style="color:#C9D6E6">Personel girişi</a>
+  </div>
+</footer>
+{% endblock %}

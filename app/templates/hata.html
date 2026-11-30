@@ -1,0 +1,12 @@
+{% extends "_layout.html" %}
+{% block title %}Hata{% endblock %}
+{% block body %}
+<main class="wrap" style="max-width:640px;padding-top:120px">
+  <div class="card">
+    <a class="logo" href="/"><span class="ball"></span> SetPoint</a>
+    <h1 class="h2" style="margin-top:24px">Bir sorun oldu</h1>
+    <div class="flash err" style="margin-top:18px"><b>!</b><div>{{ message }}<br><span class="lbl">MySQL hata kodu: {{ code }}</span></div></div>
+    <a class="btn" href="javascript:history.back()">Geri dön</a>
+  </div>
+</main>
+{% endblock %}

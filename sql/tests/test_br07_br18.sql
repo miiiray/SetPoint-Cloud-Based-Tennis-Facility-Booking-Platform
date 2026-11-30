@@ -1,6 +1,6 @@
 -- =========================================
 -- SetPoint - Eksik iş kuralı testleri: BR-07 (check-in) ve BR-18 (saat dilimi, para)
--- Kurulumdan (01 -> 02 -> 03) sonra, tüm dosya tek seferde çalıştırılır.
+-- Kurulumdan (01 -> 02 -> 02b) sonra, tüm dosya tek seferde çalıştırılır.
 -- Kendini temizler: her şey bir TRANSACTION içinde, sonda ROLLBACK.
 --
 -- Püf noktası: SET TIMESTAMP, sadece bu oturum için NOW()'ı değiştirir.
@@ -40,20 +40,20 @@ DELIMITER ;
 
 START TRANSACTION;
 
--- ---------- BR-07: Check-in (R21: Kort 1, 16 Aralık 18:00-20:00) ----------
+-- ---------- BR-07: Check-in (R61: Kort 1, 16 Aralık 18:00-20:00) ----------
 SET TIMESTAMP = UNIX_TIMESTAMP('2026-12-16 17:30:00');      -- "şu an" 17:30
-CALL sp_test('C1', '17:30: başlangıçtan 30 dk önce check-in olmaz', 'HATA', "CALL sp_check_in(21, 3)");
+CALL sp_test('C1', '17:30: başlangıçtan 30 dk önce check-in olmaz', 'HATA', "CALL sp_check_in(61, 3)");
 
 SET TIMESTAMP = UNIX_TIMESTAMP('2026-12-16 17:50:00');      -- "şu an" 17:50 (pencere 17:45'te açıldı)
-CALL sp_test('C2', '17:50: Elif (Reception) check-in yapar', 'BAŞARILI', "CALL sp_check_in(21, 3)");
+CALL sp_test('C2', '17:50: Elif (Reception) check-in yapar', 'BAŞARILI', "CALL sp_check_in(61, 3)");
 CALL sp_test('C3', 'Yapılmış check-in değiştirilemez (Burak)', 'HATA',
-  "UPDATE Reservations SET Checked_In_At = NOW(), Checked_In_By = 4 WHERE Reservation_ID = 21");
+  "UPDATE Reservations SET Checked_In_At = NOW(), Checked_In_By = 4 WHERE Reservation_ID = 61");
 
--- Durum hesaplanır (BR-07, BR-10): 21:00'de R21 Completed; 18 Aralık 12:00'de R22 No_Show
+-- Durum hesaplanır (BR-07, BR-10): 21:00'de R61 Completed; 18 Aralık 12:00'de R62 No_Show
 SET TIMESTAMP = UNIX_TIMESTAMP('2026-12-16 21:00:00');
-SELECT 'R21, 16.12 21:00' AS An, Reservation_ID, Status FROM v_reservation_status WHERE Reservation_ID = 21;
+SELECT 'R61, 16.12 21:00' AS An, Reservation_ID, Status FROM v_reservation_status WHERE Reservation_ID = 61;
 SET TIMESTAMP = UNIX_TIMESTAMP('2026-12-18 12:00:00');
-SELECT 'R22, 18.12 12:00' AS An, Reservation_ID, Status FROM v_reservation_status WHERE Reservation_ID = 22;
+SELECT 'R62, 18.12 12:00' AS An, Reservation_ID, Status FROM v_reservation_status WHERE Reservation_ID = 62;
 
 SET TIMESTAMP = DEFAULT;                                     -- saat normale döndü
 
@@ -78,8 +78,8 @@ ROLLBACK;
 -- ---------- SONUÇLAR: hepsi GEÇTİ olmalı ----------
 SELECT Test, Aciklama, Beklenen, Olan, Sonuc, Mesaj FROM test_results ORDER BY Sira;
 
--- Temiz mi? R21 check-in'siz, Kort 1 fiyatı 400
-SELECT (SELECT Checked_In_At FROM Reservations WHERE Reservation_ID = 21) AS R21_CheckIn_NULL,
+-- Temiz mi? R61 check-in'siz, Kort 1 fiyatı 400
+SELECT (SELECT Checked_In_At FROM Reservations WHERE Reservation_ID = 61) AS R61_CheckIn_NULL,
        (SELECT Price_Per_Person_Hour FROM Courts WHERE Court_ID = 1)     AS Kort1_Fiyat_400;
 
 DROP PROCEDURE IF EXISTS sp_test;

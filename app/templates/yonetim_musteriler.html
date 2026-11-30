@@ -1,0 +1,21 @@
+{# Müşteriler. manager.py: v_customers_masked (KVKK maskeli) + sp_anonymize_customer (BR-17) #}
+{% extends "staff.html" %}
+{% set active = 'musteriler' %}
+{% block title %}Müşteriler{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1 class="h2">Müşteriler</h1><p class="sub">Maskeli müşteri listesi ve KVKK silme talebi (anonimleştirme).</p></div>
+  <form class="row" method="get"><input class="in" name="ara" value="{{ ara }}" placeholder="Ad ile ara" style="width:260px"><button class="btn o">Ara</button></form></div>
+<div class="card"><table>
+  <tr><th>ID</th><th>AD SOYAD</th><th>E-POSTA</th><th>TELEFON</th><th>DURUM</th><th></th></tr>
+  {% for c in rows %}
+  {% set anon = c.Phone_Masked.startswith('ANON') %}
+  <tr style="{{ 'opacity:.55' if not c.Is_Active }}"><td>{{ c.Customer_ID }}</td><td><b>{{ c.First_Name }} {{ c.Last_Name }}</b></td><td>{{ c.Email_Masked }}</td><td>{{ c.Phone_Masked }}</td>
+    <td><span class="tag {{ 't-ok' if c.Is_Active else 't-x' }}">{{ 'Anonim' if anon else ('Aktif' if c.Is_Active else 'Pasif') }}</span></td>
+    <td class="r">{% if not anon %}
+      <form class="row" method="post" action="/yonetim/musteriler/{{ c.Customer_ID }}/anonim" style="justify-content:flex-end;flex-wrap:nowrap">
+        <input class="in" name="onay" placeholder="ANONİMLEŞTİR yaz" style="width:190px;min-height:36px;padding:6px 10px" aria-label="Onay">
+        <button class="btn r s">Anonimleştir</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="empty">Sonuç yok.</td></tr>{% endfor %}
+</table>
+<p class="lbl" style="margin:14px 0 0">Anonimleştirme geri alınamaz: ad, e-posta, telefon ve doğum tarihi silinir, hesap pasif olur. Faturalar ve ödemeler yasal saklama için kalır ama artık kişiyle eşleşmez. İleri tarihli rezervasyonu olan müşteri anonimleştirilemez.</p></div>
+{% endblock %}

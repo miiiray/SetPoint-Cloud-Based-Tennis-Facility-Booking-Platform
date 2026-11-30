@@ -1,0 +1,19 @@
+{# Yaklaşan rezervasyonlar ve tesis iptali (BR-05, BR-14). manager.py -> reservations_page / facility_cancel
+   İptal: sp_cancel_reservation(id, 'Other', NULL, Manager). Ödeme muhasebenin bekleyen iadelerine düşer (BR-11). #}
+{% extends "staff.html" %}
+{% set active = 'rez' %}
+{% block title %}Rezervasyonlar{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1 class="h2">Yaklaşan rezervasyonlar</h1><p class="sub">Tesis iptali: Manager başlamamış her rezervasyonu iptal edebilir; müşteriye %100 iade yapılır. Bakım nedeniyle iptal için Bakım sayfasını kullan.</p></div></div>
+<div class="card"><table>
+  <tr><th>NO</th><th>TARİH</th><th>KORT</th><th>MÜŞTERİ</th><th>KİŞİ</th><th>FATURA</th><th class="r">TUTAR</th><th></th></tr>
+  {% for r in rows %}
+  <tr><td><b>#{{ r.Reservation_ID }}</b></td><td>{{ r.Start_Time|tarih }} – {{ r.End_Time|saat }}</td><td>{{ r.Court_Name }}</td>
+    <td>{{ r.Customer_Name }}</td><td>{{ r.Player_Count }}</td><td>{{ r.Invoice_Number }}</td><td class="r">{{ r.Grand_Total|tl }} TL</td>
+    <td class="r"><form class="inline" method="post" action="/yonetim/rezervasyonlar/{{ r.Reservation_ID }}/iptal"
+        onsubmit="return confirm('#{{ r.Reservation_ID }} tesis tarafından iptal edilsin mi? Müşteriye %100 iade yapılacak.')">
+      <button class="btn r s">Tesis iptali</button></form></td></tr>
+  {% else %}<tr><td colspan="8" class="empty">Yaklaşan rezervasyon yok.</td></tr>{% endfor %}
+</table>
+<p class="lbl" style="margin:14px 0 0">İptal kaydına sebep ("Diğer") ve iptali yapan Manager yazılır. Başlamış rezervasyon iptal edilemez.</p></div>
+{% endblock %}

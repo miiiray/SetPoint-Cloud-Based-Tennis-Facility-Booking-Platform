@@ -1,7 +1,9 @@
 -- =========================================
--- SetPoint - 03_logic.sql
--- View'lar, trigger'lar, prosedürler ve roller
--- Çalıştırma sırası: 01 -> 02 -> 03
+-- SetPoint - 02b_logic.sql
+-- View'lar, trigger'lar, prosedürler ve roller (iş kurallarının veritabanı tarafı)
+-- Çalıştırma sırası: 01 -> 02 -> 02b -> 03 (dosya adlarının alfabetik sırası)
+-- Neden seed'den (02) SONRA? Trigger'lar sadece yeni işlemleri kontrol eder;
+-- geçmiş tarihli test verisi trigger'lar kurulmadan önce yüklenir.
 -- =========================================
 USE setpoint;
 
@@ -148,6 +150,33 @@ SELECT
   SUM(Tax)                                                      AS Net_Tax
 FROM v_finance_events
 GROUP BY DATE_FORMAT(Event_Date, '%Y-%m');
+
+-- A10) Bakım listesi, arşivlenenler dahil; kişisel veri yok (BR-13). Manager ve Reception ekranları
+CREATE OR REPLACE VIEW v_maintenance_list AS
+SELECT
+  m.Block_ID,
+  m.Court_ID,
+  co.Court_Name,
+  r.Reason_Name,
+  m.Start_Time,
+  m.End_Time,
+  CONCAT(s.First_Name, ' ', s.Last_Name) AS Created_By_Name,
+  m.Created_At,
+  m.Archived_At
+FROM Maintenance_Blocks m
+JOIN Courts co              ON co.Court_ID = m.Court_ID
+JOIN Maintenance_Reasons r  ON r.Reason_ID = m.Reason_ID
+JOIN Staff s                ON s.Staff_ID  = m.Created_By;
+
+-- A11) Check-in bilgisi (v_reservation_status'ta yok; resepsiyon "geldi mi?" diye bakar, BR-07)
+CREATE OR REPLACE VIEW v_checkin_status AS
+SELECT Reservation_ID, Checked_In_At, Checked_In_By
+FROM Reservations;
+
+-- A12) Personel listesi, şifre hash'i olmadan (Manager ekranı, BR-15, BR-17)
+CREATE OR REPLACE VIEW v_staff_list AS
+SELECT Staff_ID, First_Name, Last_Name, Email, Role, Is_Active
+FROM Staff;
 
 -- =========================================
 -- BÖLÜM B: TRIGGER'LAR (otomatik kurallar)
@@ -691,11 +720,11 @@ BEGIN
   SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kort silinemez; kapatılır (BR-16).';
 END #$
 
+-- Bakım sebebi için silme trigger'ı YOK (bilinçli tercih):
+--   * Hiç kullanılmamış sebep gerçekten silinebilir (geçmişi yok, kaybolan bilgi yok).
+--   * Bir bakım kaydında kullanılmış sebebi silmeye çalışınca FK (fk_mb_reason, ON DELETE RESTRICT)
+--     MySQL Error 1451 verir; uygulama "pasif yap" uyarısı gösterir (BR-13, BR-16).
 DROP TRIGGER IF EXISTS trg_reasons_bd #$
-CREATE TRIGGER trg_reasons_bd BEFORE DELETE ON Maintenance_Reasons FOR EACH ROW
-BEGIN
-  SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Bakım sebebi silinemez; pasif yapılır (BR-13, BR-16).';
-END #$
 
 DELIMITER ;
 
@@ -938,13 +967,284 @@ BEGIN
   WHERE Customer_ID = p_customer_id;
 END #$
 
+
+-- =========================================
+-- C8-C16: Web uygulamasının müşteri tarafı (role_app) için kurallı kapılar.
+-- role_app hiçbir tabloya doğrudan erişemez; üye olma, giriş, kendi rezervasyonlarını
+-- görme ve profil işlemleri bu procedure'lerle yapılır (BR-04, BR-14, BR-17).
+-- =========================================
+
+-- C8) Üye ol (BR-04: 16 yaş trigger'da; aynı e-posta/telefon UNIQUE -> 1062; format CHECK -> 3819)
+DROP PROCEDURE IF EXISTS sp_register_customer #$
+CREATE PROCEDURE sp_register_customer(
+  IN  p_first VARCHAR(50),
+  IN  p_last  VARCHAR(50),
+  IN  p_email VARCHAR(254),
+  IN  p_phone VARCHAR(16),
+  IN  p_dob   DATE,
+  IN  p_hash  CHAR(60),
+  OUT p_customer_id INT UNSIGNED)
+BEGIN
+  INSERT INTO Customers (First_Name, Last_Name, Email, Phone, Date_of_Birth, Password_Hash)
+  VALUES (TRIM(p_first), TRIM(p_last), LOWER(TRIM(p_email)), TRIM(p_phone), p_dob, p_hash);
+  SET p_customer_id = LAST_INSERT_ID();
+END #$
+
+-- C9) Giriş için müşteri bilgisi (şifreyi uygulama bcrypt ile karşılaştırır)
+DROP PROCEDURE IF EXISTS sp_get_customer_login #$
+CREATE PROCEDURE sp_get_customer_login(IN p_email VARCHAR(254))
+BEGIN
+  SELECT Customer_ID, First_Name, Last_Name, Password_Hash, Is_Active
+  FROM Customers
+  WHERE Email = LOWER(TRIM(p_email));
+END #$
+
+-- C10) Giriş için personel bilgisi (Role -> hangi panel ve hangi MySQL hesabı, BR-15)
+DROP PROCEDURE IF EXISTS sp_get_staff_login #$
+CREATE PROCEDURE sp_get_staff_login(IN p_email VARCHAR(254))
+BEGIN
+  SELECT Staff_ID, First_Name, Last_Name, Role, Password_Hash, Is_Active
+  FROM Staff
+  WHERE Email = LOWER(TRIM(p_email));
+END #$
+
+-- C11) Müşterinin kendi rezervasyonları (sahibi ya da katılımcı olduğu)
+DROP PROCEDURE IF EXISTS sp_my_reservations #$
+CREATE PROCEDURE sp_my_reservations(IN p_customer_id INT UNSIGNED)
+BEGIN
+  SELECT
+    s.Reservation_ID,
+    co.Court_Name,
+    s.Start_Time,
+    s.End_Time,
+    s.Duration_Hours,
+    s.Player_Count,
+    s.Status,
+    t.Invoice_Number,
+    t.Grand_Total,
+    ps.Payment_Status,
+    (s.Customer_ID = p_customer_id) AS Is_Owner
+  FROM v_reservation_status s
+  JOIN Courts co                ON co.Court_ID       = s.Court_ID
+  LEFT JOIN v_invoice_totals t  ON t.Reservation_ID  = s.Reservation_ID
+  LEFT JOIN v_payment_status ps ON ps.Invoice_Number = t.Invoice_Number
+  WHERE s.Customer_ID = p_customer_id
+     OR s.Reservation_ID IN (SELECT Reservation_ID FROM Reservation_Participants
+                             WHERE Customer_ID = p_customer_id)
+  ORDER BY s.Start_Time DESC;
+END #$
+
+-- C12) Fatura detayı: sadece o rezervasyonun sahibi ya da katılımcısı görebilir (BR-10, BR-17)
+DROP PROCEDURE IF EXISTS sp_my_invoice #$
+CREATE PROCEDURE sp_my_invoice(IN p_customer_id INT UNSIGNED, IN p_reservation_id INT UNSIGNED)
+BEGIN
+  IF NOT EXISTS (
+       SELECT 1 FROM Reservations
+       WHERE Reservation_ID = p_reservation_id AND Customer_ID = p_customer_id
+       UNION
+       SELECT 1 FROM Reservation_Participants
+       WHERE Reservation_ID = p_reservation_id AND Customer_ID = p_customer_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Bu faturayı görüntüleme yetkin yok.';
+  END IF;
+  SELECT
+    t.Invoice_Number, t.Issued_At, t.Price_Per_Person_Hour, t.Tax_Rate,
+    t.Player_Count, t.Duration_Hours, t.Net_Amount, t.Tax_Amount, t.Grand_Total,
+    s.Reservation_ID, s.Start_Time, s.End_Time, s.Status, co.Court_Name,
+    ps.Payment_Channel, ps.Payment_Method, ps.Paid_At, ps.Payment_Status, ps.Refunded_At,
+    (SELECT GROUP_CONCAT(CONCAT(c.First_Name, ' ', LEFT(c.Last_Name, 1), '.')
+                         ORDER BY c.First_Name SEPARATOR ', ')
+       FROM Customers c
+      WHERE c.Customer_ID = s.Customer_ID
+         OR c.Customer_ID IN (SELECT Customer_ID FROM Reservation_Participants
+                              WHERE Reservation_ID = s.Reservation_ID)) AS Players
+  FROM v_invoice_totals t
+  JOIN v_reservation_status s   ON s.Reservation_ID  = t.Reservation_ID
+  JOIN Courts co                ON co.Court_ID       = s.Court_ID
+  LEFT JOIN v_payment_status ps ON ps.Invoice_Number = t.Invoice_Number
+  WHERE t.Reservation_ID = p_reservation_id;
+END #$
+
+-- C13) Profil oku
+DROP PROCEDURE IF EXISTS sp_get_customer_profile #$
+CREATE PROCEDURE sp_get_customer_profile(IN p_customer_id INT UNSIGNED)
+BEGIN
+  SELECT Customer_ID, First_Name, Last_Name, Email, Phone, Date_of_Birth, Registered_At, Is_Active
+  FROM Customers
+  WHERE Customer_ID = p_customer_id;
+END #$
+
+-- C14) Profil güncelle (aynı e-posta/telefon -> 1062; format -> 3819)
+DROP PROCEDURE IF EXISTS sp_update_customer #$
+CREATE PROCEDURE sp_update_customer(
+  IN p_customer_id INT UNSIGNED,
+  IN p_first VARCHAR(50),
+  IN p_last  VARCHAR(50),
+  IN p_email VARCHAR(254),
+  IN p_phone VARCHAR(16))
+BEGIN
+  UPDATE Customers
+  SET First_Name = TRIM(p_first),
+      Last_Name  = TRIM(p_last),
+      Email      = LOWER(TRIM(p_email)),
+      Phone      = TRIM(p_phone)
+  WHERE Customer_ID = p_customer_id;
+END #$
+
+-- C15) Hesabı pasif yap (gelecekte aktif rezervasyonu varsa trigger engeller, BR-16)
+DROP PROCEDURE IF EXISTS sp_deactivate_customer #$
+CREATE PROCEDURE sp_deactivate_customer(IN p_customer_id INT UNSIGNED)
+BEGIN
+  UPDATE Customers SET Is_Active = FALSE WHERE Customer_ID = p_customer_id;
+END #$
+
+-- C16) Katılımcı eklemek için e-postadan müşteri bul (sadece ID ve kısa ad döner, BR-17)
+DROP PROCEDURE IF EXISTS sp_find_customer_by_email #$
+CREATE PROCEDURE sp_find_customer_by_email(
+  IN  p_email VARCHAR(254),
+  OUT p_customer_id INT UNSIGNED,
+  OUT p_short_name  VARCHAR(60))
+BEGIN
+  SET p_customer_id = NULL, p_short_name = NULL;
+  SELECT Customer_ID, CONCAT(First_Name, ' ', LEFT(Last_Name, 1), '.')
+    INTO p_customer_id, p_short_name
+  FROM Customers
+  WHERE Email = LOWER(TRIM(p_email))
+  LIMIT 1;
+END #$
+
+-- =========================================
+-- C17-C25: Manager'ın ana kayıt yönetimi (BR-12, BR-13, BR-15).
+-- BR-14 "tablolara doğrudan değişiklik yapılamaz": Manager da tabloya yazamaz,
+-- kort / personel / bakım sebebi işlemlerini bu procedure'lerle yapar.
+-- Kurallar yine trigger ve kısıtlarda: aynı ad -> 1062, fiyat <= 0 -> 3819,
+-- ileri rezervasyonu olan kort kapatılamaz (BR-12), son aktif Manager korunur (BR-15).
+-- =========================================
+
+-- C17) Kort ekle
+DROP PROCEDURE IF EXISTS sp_add_court #$
+CREATE PROCEDURE sp_add_court(
+  IN  p_name   VARCHAR(40),
+  IN  p_price  DECIMAL(8,2),
+  IN  p_status VARCHAR(10),
+  OUT p_court_id INT UNSIGNED)
+BEGIN
+  INSERT INTO Courts (Court_Name, Price_Per_Person_Hour, Status)
+  VALUES (TRIM(p_name), p_price, p_status);
+  SET p_court_id = LAST_INSERT_ID();
+END #$
+
+-- C18) Kort adı ve fiyatı güncelle (eski faturalar etkilenmez, BR-09)
+DROP PROCEDURE IF EXISTS sp_update_court #$
+CREATE PROCEDURE sp_update_court(
+  IN p_court_id INT UNSIGNED,
+  IN p_name     VARCHAR(40),
+  IN p_price    DECIMAL(8,2))
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM Courts WHERE Court_ID = p_court_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kort bulunamadı.';
+  END IF;
+  UPDATE Courts
+  SET Court_Name = TRIM(p_name), Price_Per_Person_Hour = p_price
+  WHERE Court_ID = p_court_id;
+END #$
+
+-- C19) Kortu kapat / aç (silme yok, BR-12, BR-16)
+DROP PROCEDURE IF EXISTS sp_set_court_status #$
+CREATE PROCEDURE sp_set_court_status(
+  IN p_court_id INT UNSIGNED,
+  IN p_status   VARCHAR(10))
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM Courts WHERE Court_ID = p_court_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Kort bulunamadı.';
+  END IF;
+  UPDATE Courts SET Status = p_status WHERE Court_ID = p_court_id;
+END #$
+
+-- C20) Personel ekle (şifre uygulamada bcrypt ile hash'lenir, BR-15)
+DROP PROCEDURE IF EXISTS sp_add_staff #$
+CREATE PROCEDURE sp_add_staff(
+  IN  p_first VARCHAR(50),
+  IN  p_last  VARCHAR(50),
+  IN  p_email VARCHAR(254),
+  IN  p_role  VARCHAR(20),
+  IN  p_hash  CHAR(60),
+  OUT p_staff_id INT UNSIGNED)
+BEGIN
+  INSERT INTO Staff (First_Name, Last_Name, Email, Role, Password_Hash)
+  VALUES (TRIM(p_first), TRIM(p_last), LOWER(TRIM(p_email)), p_role, p_hash);
+  SET p_staff_id = LAST_INSERT_ID();
+END #$
+
+-- C21) Personel bilgisi ve rolü güncelle (son aktif Manager'ın rolü değişemez: trigger, BR-15)
+DROP PROCEDURE IF EXISTS sp_update_staff #$
+CREATE PROCEDURE sp_update_staff(
+  IN p_staff_id INT UNSIGNED,
+  IN p_first VARCHAR(50),
+  IN p_last  VARCHAR(50),
+  IN p_email VARCHAR(254),
+  IN p_role  VARCHAR(20))
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM Staff WHERE Staff_ID = p_staff_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Personel bulunamadı.';
+  END IF;
+  UPDATE Staff
+  SET First_Name = TRIM(p_first), Last_Name = TRIM(p_last),
+      Email = LOWER(TRIM(p_email)), Role = p_role
+  WHERE Staff_ID = p_staff_id;
+END #$
+
+-- C22) Personeli pasif / aktif yap (silme yok, BR-15, BR-16)
+DROP PROCEDURE IF EXISTS sp_set_staff_active #$
+CREATE PROCEDURE sp_set_staff_active(
+  IN p_staff_id INT UNSIGNED,
+  IN p_active   BOOLEAN)
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM Staff WHERE Staff_ID = p_staff_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Personel bulunamadı.';
+  END IF;
+  UPDATE Staff SET Is_Active = p_active WHERE Staff_ID = p_staff_id;
+END #$
+
+-- C23) Bakım sebebi ekle (aynı ad -> 1062, BR-13)
+DROP PROCEDURE IF EXISTS sp_add_reason #$
+CREATE PROCEDURE sp_add_reason(
+  IN  p_name VARCHAR(50),
+  OUT p_reason_id INT UNSIGNED)
+BEGIN
+  INSERT INTO Maintenance_Reasons (Reason_Name) VALUES (TRIM(p_name));
+  SET p_reason_id = LAST_INSERT_ID();
+END #$
+
+-- C24) Bakım sebebini pasif / aktif yap (BR-13)
+DROP PROCEDURE IF EXISTS sp_set_reason_active #$
+CREATE PROCEDURE sp_set_reason_active(
+  IN p_reason_id INT UNSIGNED,
+  IN p_active    BOOLEAN)
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM Maintenance_Reasons WHERE Reason_ID = p_reason_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Bakım sebebi bulunamadı.';
+  END IF;
+  UPDATE Maintenance_Reasons SET Is_Active = p_active WHERE Reason_ID = p_reason_id;
+END #$
+
+-- C25) Bakım sebebini sil. Hiç kullanılmamış sebep silinir; bir bakım kaydında kullanılmışsa
+--      FK (fk_mb_reason, ON DELETE RESTRICT) MySQL Error 1451 verir ve kayıt korunur (BR-13, BR-16).
+DROP PROCEDURE IF EXISTS sp_delete_reason #$
+CREATE PROCEDURE sp_delete_reason(IN p_reason_id INT UNSIGNED)
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM Maintenance_Reasons WHERE Reason_ID = p_reason_id) THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Bakım sebebi bulunamadı.';
+  END IF;
+  DELETE FROM Maintenance_Reasons WHERE Reason_ID = p_reason_id;
+END #$
+
 DELIMITER ;
 
 -- =========================================
 -- BÖLÜM D: ROLLER VE YETKİLER (GRANT) (BR-14, BR-15, BR-17)
--- İlke: kimse işlem tablolarına (Reservations, Invoices, Payments, Refunds,
--- Cancellations, Participants, Maintenance_Blocks) doğrudan yazamaz.
--- Yazma sadece procedure ile; okuma view ile.
+-- İlke (BR-14): hiçbir rol hiçbir tabloya doğrudan yazamaz.
+-- Yazma sadece procedure ile; okuma view ile (ve kişisel veri içermeyen
+-- Courts / Maintenance_Reasons tabloları için SELECT).
 -- Procedure ve view'lar DEFINER (root) yetkisiyle çalıştığı için
 -- tabloya yetkisi olmayan kullanıcı da kurallı yoldan işlem yapabilir.
 -- Roller ve kullanıcılar veritabanına değil sunucuya aittir; DROP DATABASE
@@ -955,48 +1255,78 @@ DELIMITER ;
 DROP ROLE IF EXISTS role_reception, role_accounting, role_manager, role_app;
 CREATE ROLE role_reception, role_accounting, role_manager, role_app;
 
--- D2) Reception: rezervasyon, iptal, check-in; müşteriyi maskeli görür (BR-07, BR-08, BR-17)
-GRANT EXECUTE ON PROCEDURE setpoint.sp_book_and_pay       TO role_reception;
-GRANT EXECUTE ON PROCEDURE setpoint.sp_cancel_reservation TO role_reception;
-GRANT EXECUTE ON PROCEDURE setpoint.sp_check_in           TO role_reception;
+-- D2) Reception: günlük rezervasyonlar, check-in, tesiste rezervasyon ve ödeme,
+--     tesiste yeni müşteri kaydı; müşteriyi maskeli görür (BR-07, BR-08, BR-14, BR-17)
+--     İptal yetkisi YOK: rezervasyonu sadece sahibi müşteri ya da Manager iptal eder (BR-05).
+GRANT EXECUTE ON PROCEDURE setpoint.sp_book_and_pay           TO role_reception;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_check_in               TO role_reception;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_register_customer      TO role_reception;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_find_customer_by_email TO role_reception;
+GRANT SELECT ON setpoint.Courts               TO role_reception;
 GRANT SELECT ON setpoint.v_court_schedule     TO role_reception;
 GRANT SELECT ON setpoint.v_reservation_status TO role_reception;
+GRANT SELECT ON setpoint.v_checkin_status     TO role_reception;
 GRANT SELECT ON setpoint.v_invoice_totals     TO role_reception;
 GRANT SELECT ON setpoint.v_payment_status     TO role_reception;
 GRANT SELECT ON setpoint.v_customers_masked   TO role_reception;
+GRANT SELECT ON setpoint.v_maintenance_list   TO role_reception;
 
--- D3) Accounting: iade ve finansal raporlar (BR-11, BR-19)
+-- D3) Accounting: faturalar, iade ve finansal raporlar (BR-11, BR-14, BR-19)
 GRANT EXECUTE ON PROCEDURE setpoint.sp_refund TO role_accounting;
-GRANT SELECT ON setpoint.v_pending_refunds  TO role_accounting;
-GRANT SELECT ON setpoint.v_payment_status   TO role_accounting;
-GRANT SELECT ON setpoint.v_invoice_totals   TO role_accounting;
-GRANT SELECT ON setpoint.v_finance_events   TO role_accounting;
-GRANT SELECT ON setpoint.v_finance_daily    TO role_accounting;
-GRANT SELECT ON setpoint.v_finance_monthly  TO role_accounting;
-GRANT SELECT ON setpoint.v_customers_masked TO role_accounting;
+GRANT SELECT ON setpoint.Courts               TO role_accounting;
+GRANT SELECT ON setpoint.v_reservation_status TO role_accounting;
+GRANT SELECT ON setpoint.v_pending_refunds    TO role_accounting;
+GRANT SELECT ON setpoint.v_payment_status     TO role_accounting;
+GRANT SELECT ON setpoint.v_invoice_totals     TO role_accounting;
+GRANT SELECT ON setpoint.v_finance_events     TO role_accounting;
+GRANT SELECT ON setpoint.v_finance_daily      TO role_accounting;
+GRANT SELECT ON setpoint.v_finance_monthly    TO role_accounting;
+GRANT SELECT ON setpoint.v_customers_masked   TO role_accounting;
 
--- D4) Manager: bakım, tesis iptali, anonimleştirme; kort, personel ve sebep yönetimi (BR-05, BR-12, BR-13, BR-15, BR-17)
+-- D4) Manager: kortlar, fiyatlar, bakımlar, tesis iptalleri, personel, anonimleştirme,
+--     bütün raporlar (BR-05, BR-12, BR-13, BR-14, BR-15, BR-17, BR-19)
 GRANT EXECUTE ON PROCEDURE setpoint.sp_create_maintenance  TO role_manager;
 GRANT EXECUTE ON PROCEDURE setpoint.sp_archive_maintenance TO role_manager;
 GRANT EXECUTE ON PROCEDURE setpoint.sp_cancel_reservation  TO role_manager;
 GRANT EXECUTE ON PROCEDURE setpoint.sp_anonymize_customer  TO role_manager;
--- Ana kayıt yönetimi: ekleme ve güncelleme (silme yok; trigger da engeller)
-GRANT SELECT, INSERT, UPDATE ON setpoint.Courts              TO role_manager;
-GRANT SELECT, INSERT, UPDATE ON setpoint.Staff               TO role_manager;
-GRANT SELECT, INSERT, UPDATE ON setpoint.Maintenance_Reasons TO role_manager;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_add_court           TO role_manager;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_update_court        TO role_manager;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_set_court_status    TO role_manager;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_add_staff           TO role_manager;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_update_staff        TO role_manager;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_set_staff_active    TO role_manager;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_add_reason          TO role_manager;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_set_reason_active   TO role_manager;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_delete_reason       TO role_manager;
+GRANT SELECT ON setpoint.Courts               TO role_manager;
+GRANT SELECT ON setpoint.Maintenance_Reasons  TO role_manager;
+GRANT SELECT ON setpoint.v_staff_list         TO role_manager;
 GRANT SELECT ON setpoint.v_reservation_status TO role_manager;
+GRANT SELECT ON setpoint.v_checkin_status     TO role_manager;
 GRANT SELECT ON setpoint.v_invoice_totals     TO role_manager;
 GRANT SELECT ON setpoint.v_payment_status     TO role_manager;
 GRANT SELECT ON setpoint.v_pending_refunds    TO role_manager;
 GRANT SELECT ON setpoint.v_customers_masked   TO role_manager;
 GRANT SELECT ON setpoint.v_court_schedule     TO role_manager;
+GRANT SELECT ON setpoint.v_maintenance_list   TO role_manager;
 GRANT SELECT ON setpoint.v_finance_events     TO role_manager;
 GRANT SELECT ON setpoint.v_finance_daily      TO role_manager;
 GRANT SELECT ON setpoint.v_finance_monthly    TO role_manager;
 
--- D5) Web uygulaması (müşteri tarafı): boş saatleri görür, rezervasyon yapar, iptal eder
-GRANT EXECUTE ON PROCEDURE setpoint.sp_book_and_pay       TO role_app;
-GRANT EXECUTE ON PROCEDURE setpoint.sp_cancel_reservation TO role_app;
+-- D5) Web uygulaması, müşteri tarafı ve giriş ekranı (BR-04, BR-05, BR-14, BR-15)
+--     Boş saatleri ve kortları görür; üye olur, giriş yapar, rezervasyon yapar ve öder,
+--     kendi rezervasyonlarını ve faturasını görür, kendi rezervasyonunu iptal eder, profilini düzenler.
+GRANT EXECUTE ON PROCEDURE setpoint.sp_book_and_pay           TO role_app;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_cancel_reservation     TO role_app;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_register_customer      TO role_app;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_get_customer_login     TO role_app;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_get_staff_login        TO role_app;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_my_reservations        TO role_app;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_my_invoice             TO role_app;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_get_customer_profile   TO role_app;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_update_customer        TO role_app;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_deactivate_customer    TO role_app;
+GRANT EXECUTE ON PROCEDURE setpoint.sp_find_customer_by_email TO role_app;
 GRANT SELECT ON setpoint.v_court_schedule TO role_app;
 GRANT SELECT ON setpoint.Courts           TO role_app;   -- kort adı ve fiyat listesi (kişisel veri yok)
 

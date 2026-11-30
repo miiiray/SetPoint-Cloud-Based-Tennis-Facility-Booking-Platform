@@ -1,0 +1,94 @@
+{# Kort ayır. customer.py -> book_page: Courts + v_court_schedule
+   Form gönderilince -> book: test kartı kontrolü (BR-08, kart saklanmaz) + sp_find_customer_by_email + sp_book_and_pay #}
+{% extends "site.html" %}
+{% set active = 'ayir' %}
+{% block title %}Kort ayır{% endblock %}
+{% block content %}
+<div class="pagehead"><div><h1 class="h2">Kort ayır</h1><p class="sub">Kortu, günü ve saati seç; arkadaşlarını ekle, öde.</p></div></div>
+{% if not selected %}
+  <div class="card empty">Şu an açık kort yok.</div>
+{% else %}
+<form method="post" action="/kort-ayir" class="grid side" id="bookForm">
+  <input type="hidden" name="kort" value="{{ selected.Court_ID }}">
+  <input type="hidden" name="gun" value="{{ day.isoformat() }}">
+  <div class="grid">
+    <div class="card"><div class="h3">1 · Kort</div>
+      <div class="courts">
+      {% for c in courts %}
+        <a class="court {{ 'on' if c.Court_ID == selected.Court_ID }} {{ 'off' if c.Status == 'Closed' }}" href="/kort-ayir?kort={{ c.Court_ID }}&gun={{ day.isoformat() }}">
+          <div class="sw" style="background:{{ c.Court_Name|kort_rengi }}"></div>
+          <div style="padding:10px 4px 0;font-weight:600">{{ c.Court_Name }}</div>
+          <div style="padding:0 4px;font-size:14px;color:{{ '#6B7A90' if c.Status == 'Closed' else 'var(--blue)' }}">{{ 'Kullanıma kapalı' if c.Status == 'Closed' else (c.Price_Per_Person_Hour|tl ~ ' TL / kişi·saat') }}</div>
+        </a>
+      {% endfor %}
+      </div>
+    </div>
+    <div class="card"><div class="h3">2 · Gün ve saat</div>
+      <div class="days" style="margin-bottom:16px">
+        {% for d in days %}
+        <a class="btn s {{ '' if d == day else 'o' }}" href="/kort-ayir?kort={{ selected.Court_ID }}&gun={{ d.isoformat() }}">{{ gunler[d.weekday()] }} {{ d.day }}</a>
+        {% endfor %}
+      </div>
+      <div class="slots" role="radiogroup" aria-label="Başlangıç saati">
+        {% for s in slots %}
+        <label class="slot {{ s.state }}"><input type="radio" name="saat" value="{{ s.hour }}" required {{ 'disabled' if s.state != 'Boş' }}>
+          <span>{{ '%02d'|format(s.hour) }}:00<small>{{ s.state }}</small></span></label>
+        {% endfor %}
+      </div>
+      <label style="margin-top:16px;max-width:220px">Süre
+        <select class="in" name="sure" id="sure"><option value="1">1 saat</option><option value="2">2 saat</option><option value="3">3 saat</option></select></label>
+      <p class="lbl" style="margin:10px 0 0">Kortlar 08:00–23:00 arası açık. Rezervasyon tam saatte başlar, 1–3 saat sürer.</p>
+    </div>
+    <div class="card"><div class="h3">3 · Arkadaşların (en fazla 3, isteğe bağlı)</div>
+      <div class="grid g3">
+        <input class="in k" type="email" name="k1" placeholder="arkadas1@mail.com">
+        <input class="in k" type="email" name="k2" placeholder="arkadas2@mail.com">
+        <input class="in k" type="email" name="k3" placeholder="arkadas3@mail.com">
+      </div>
+      <p class="lbl" style="margin:10px 0 0">Arkadaşının da SetPoint üyesi olması gerekir.</p>
+    </div>
+  </div>
+  <aside class="card" style="position:sticky;top:20px">
+    <div class="h3">Özet</div>
+    <table>
+      <tr><td>Kort</td><td class="r"><b>{{ selected.Court_Name }}</b></td></tr>
+      <tr><td>Gün</td><td class="r"><b>{{ day|gun }}</b></td></tr>
+      <tr><td>Saat</td><td class="r"><b id="sSaat">Seçilmedi</b></td></tr>
+      <tr><td>Kişi × Saat</td><td class="r"><b id="sKisi">1 × 1</b></td></tr>
+      <tr><td class="lbl">Matrah</td><td class="r lbl" id="sNet">-</td></tr>
+      <tr><td class="lbl">KDV %20</td><td class="r lbl" id="sKdv">-</td></tr>
+      <tr><td style="font-weight:700;font-size:17px">Toplam</td><td class="r" style="font-weight:700;font-size:22px" id="sTop">-</td></tr>
+    </table>
+    <div class="h3" style="margin:18px 0 8px">Kartla öde (test simülasyonu)</div>
+    <div style="background:#FFF4C2;border-radius:12px;padding:10px 12px;font-size:13px;color:#6B4E00;margin-bottom:10px">
+      Gerçek ödeme alınmaz. Test kartı: <b>4242 4242 4242 4242</b>, ileri bir SKT (örn. 12/28), herhangi 3 haneli CVV.
+      Kart bilgisi hiçbir yerde saklanmaz.</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <label style="grid-column:1/3">Kart numarası<input class="in" name="kart_no" required inputmode="numeric" autocomplete="off" placeholder="4242 4242 4242 4242"></label>
+      <label>SKT (AA/YY)<input class="in" name="kart_skt" required autocomplete="off" placeholder="12/28"></label>
+      <label>CVV<input class="in" name="kart_cvv" required inputmode="numeric" autocomplete="off" maxlength="3" placeholder="123"></label>
+    </div>
+    <button class="btn l w" style="margin-top:14px">Öde ve ayır</button>
+    <p class="lbl" style="margin:10px 0 0">Bu tutar sadece ön izleme; kesin tutar faturada veritabanından hesaplanır.</p>
+  </aside>
+</form>
+<script>
+// Sadece ekrandaki özeti günceller. Fiyatı veritabanı hesaplar (v_invoice_totals).
+const price = {{ selected.Price_Per_Person_Hour|float }};
+const f = document.getElementById('bookForm');
+const tl = v => v.toLocaleString('tr-TR', {minimumFractionDigits: 2}) + ' TL';
+function update() {
+  const saat = f.querySelector('input[name=saat]:checked');
+  const sure = +document.getElementById('sure').value;
+  const kisi = 1 + [...f.querySelectorAll('.k')].filter(i => i.value.trim()).length;
+  document.getElementById('sSaat').textContent = saat ? `${String(saat.value).padStart(2,'0')}:00 – ${String(+saat.value + sure).padStart(2,'0')}:00` : 'Seçilmedi';
+  document.getElementById('sKisi').textContent = `${kisi} × ${sure}`;
+  const top = price * kisi * sure;
+  document.getElementById('sTop').textContent = tl(top);
+  document.getElementById('sNet').textContent = tl(Math.round(top / 1.2 * 100) / 100);
+  document.getElementById('sKdv').textContent = tl(top - Math.round(top / 1.2 * 100) / 100);
+}
+f.addEventListener('input', update); update();
+</script>
+{% endif %}
+{% endblock %}
