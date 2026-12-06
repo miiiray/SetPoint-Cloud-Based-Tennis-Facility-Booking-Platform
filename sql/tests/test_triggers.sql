@@ -144,7 +144,7 @@ CALL sp_test('T49', 'Tesis iptalini Reception (Elif) yapamaz', 'HATA',
 CALL sp_test('T50', 'Müşteri 24 saatten önce iptal eder (R62)', 'BAŞARILI',
   "INSERT INTO Cancellations (Reservation_ID, Cancelled_At, Cancel_Reason) VALUES (62, NOW(), 'Customer Request')");
 CALL sp_test('T51', 'İptal kaydı değiştirilemez', 'HATA',
-  "UPDATE Cancellations SET Cancel_Reason = 'Other', Cancelled_By = 1 WHERE Reservation_ID = 48");
+  "UPDATE Cancellations SET Cancel_Reason = 'Facility Decision', Cancelled_By = 1 WHERE Reservation_ID = 48");
 CALL sp_test('T52', 'İptal kaydı silinemez', 'HATA',
   "DELETE FROM Cancellations WHERE Reservation_ID = 48");
 

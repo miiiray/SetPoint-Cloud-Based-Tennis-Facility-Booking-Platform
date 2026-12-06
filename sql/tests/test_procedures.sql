@@ -85,7 +85,7 @@ CALL sp_test('P9', 'Aynı rezervasyon ikinci kez iptal edilemez', 'HATA',
 CALL sp_test('P10', 'Olmayan rezervasyon iptal edilemez', 'HATA',
   "CALL sp_cancel_reservation(999, 'Customer Request', 7, NULL)");
 CALL sp_test('P11', 'Tesis iptalini Reception yapamaz (trigger)', 'HATA',
-  "CALL sp_cancel_reservation(@rid2, 'Other', NULL, 3)");
+  "CALL sp_cancel_reservation(@rid2, 'Facility Decision', NULL, 3)");
 
 -- ---------- C4: sp_refund ----------
 SET @pay1 = (SELECT p.Payment_ID FROM Payments p JOIN Invoices i ON i.Invoice_ID = p.Invoice_ID
