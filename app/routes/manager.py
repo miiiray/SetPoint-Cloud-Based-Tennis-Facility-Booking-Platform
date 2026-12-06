@@ -5,7 +5,7 @@ BR-14: Manager da tablolara doğrudan yazamaz; bütün değişiklikler procedure
 
   GET  /yonetim                         canlı analitik panel: 03_business_queries.sql'deki Q1-Q7
   GET  /yonetim/rezervasyonlar          yaklaşan rezervasyonlar (v_reservation_status)
-  POST /yonetim/rezervasyonlar/{id}/iptal  tesis iptali: sp_cancel_reservation(..., 'Other', NULL, Manager) (BR-05)
+  POST /yonetim/rezervasyonlar/{id}/iptal  tesis iptali: sp_cancel_reservation(..., 'Facility Decision', NULL, Manager) (BR-05)
   GET  /yonetim/finans                  günlük / aylık / yıllık finans raporu (BR-19)
   GET  /yonetim/kortlar                 Courts                                   (READ)
   POST /yonetim/kortlar                 sp_add_court        (CREATE; 1062 aynı ad, 3819 fiyat)
@@ -181,7 +181,7 @@ def facility_cancel(request: Request, res_id: int, user=Depends(me)):
     """BR-05: Manager her zaman (başlamadan önce) iptal edebilir; iptali yapan personel ve sebep
     kaydedilir, ödeme muhasebenin bekleyen iadelerine düşer (%100 iade)."""
     run(request, f"#{res_id} tesis tarafından iptal edildi; iadesi muhasebeye düştü.",
-        "sp_cancel_reservation", [res_id, "Other", None, user["id"]])
+        "sp_cancel_reservation", [res_id, "Facility Decision", None, user["id"]])
     return RedirectResponse("/yonetim/rezervasyonlar", status_code=303)
 
 
