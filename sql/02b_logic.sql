@@ -810,7 +810,7 @@ BEGIN
 END #$
 
 -- C2) İptal (BR-05). Müşteri iptali: p_customer_id dolu, p_staff_id NULL.
---     Tesis iptali ('Maintenance' / 'Other'): p_customer_id NULL, p_staff_id = Manager.
+--     Tesis iptali ('Maintenance' / 'Facility Decision'): p_customer_id NULL, p_staff_id = Manager.
 DROP PROCEDURE IF EXISTS sp_cancel_reservation #$
 CREATE PROCEDURE sp_cancel_reservation(
   IN p_reservation_id INT UNSIGNED,

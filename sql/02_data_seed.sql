@@ -355,7 +355,7 @@ INSERT INTO Payments (Payment_ID, Invoice_ID, Payment_Channel, Payment_Method, P
 INSERT INTO Cancellations (Reservation_ID, Cancelled_At, Cancel_Reason, Cancelled_By) VALUES
 (6, '2026-04-09 19:01:00', 'Customer Request', NULL),
 (15, '2026-05-24 11:41:00', 'Customer Request', NULL),
-(19, '2026-06-08 23:00:00', 'Other', 1),
+(19, '2026-06-08 23:00:00', 'Facility Decision', 1),
 (21, '2026-06-09 07:28:00', 'Customer Request', NULL),
 (26, '2026-06-30 03:07:00', 'Customer Request', NULL),
 (48, '2026-10-08 12:00:00', 'Customer Request', NULL),

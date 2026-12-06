@@ -128,7 +128,7 @@ CREATE TABLE Cancellations (
   Cancellation_ID  INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   Reservation_ID   INT UNSIGNED NOT NULL,
   Cancelled_At     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  Cancel_Reason    ENUM('Customer Request','Maintenance','Other') NOT NULL,
+  Cancel_Reason    ENUM('Customer Request','Maintenance','Facility Decision') NOT NULL,
   Cancelled_By     INT UNSIGNED NULL,
 
   CONSTRAINT uq_cancel_reservation UNIQUE (Reservation_ID),
