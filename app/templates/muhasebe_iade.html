@@ -15,7 +15,7 @@
   <tr><th>REZ.</th><th>FATURA</th><th>MÜŞTERİ</th><th>İPTAL</th><th>SEBEP</th><th>ÖDEME</th><th>İADE TUTARI</th><th></th></tr>
   {% for p in pending %}
   <tr><td><b>#{{ p.Reservation_ID }}</b></td><td>{{ p.Invoice_Number }}</td><td>{{ p.Customer_Name }}</td><td>{{ p.Cancelled_At|tarih }}</td>
-    <td><span class="tag {{ 't-ns' if p.Cancel_Reason == 'Maintenance' else 't-x' }}">{{ {'Customer Request':'Müşteri talebi','Maintenance':'Bakım (tesis)','Other':'Diğer (tesis)'}[p.Cancel_Reason] }}</span></td>
+    <td><span class="tag {{ 't-ns' if p.Cancel_Reason == 'Maintenance' else 't-x' }}">{{ {'Customer Request':'Müşteri talebi','Maintenance':'Bakım (tesis)','Facility Decision':'Tesis kararı'}[p.Cancel_Reason] }}</span></td>
     <td>{{ 'Online' if p.Payment_Channel == 'Online' else 'Masa' }} · {{ 'Kart' if p.Payment_Method == 'Card' else 'Nakit' }}</td>
     <td><b>{{ p.Refund_Amount|tl }} TL</b></td>
     <td class="r"><form class="inline" method="post" action="/muhasebe/iade/{{ p.Payment_ID }}" onsubmit="return confirm('{{ p.Refund_Amount|tl }} TL iade onaylansın mı?')"><button class="btn l s">İadeyi onayla</button></form></td></tr>

@@ -1,5 +1,5 @@
 {# Yaklaşan rezervasyonlar ve tesis iptali (BR-05, BR-14). manager.py -> reservations_page / facility_cancel
-   İptal: sp_cancel_reservation(id, 'Other', NULL, Manager). Ödeme muhasebenin bekleyen iadelerine düşer (BR-11). #}
+   İptal: sp_cancel_reservation(id, 'Facility Decision', NULL, Manager). Ödeme muhasebenin bekleyen iadelerine düşer (BR-11). #}
 {% extends "staff.html" %}
 {% set active = 'rez' %}
 {% block title %}Rezervasyonlar{% endblock %}
@@ -15,5 +15,5 @@
       <button class="btn r s">Tesis iptali</button></form></td></tr>
   {% else %}<tr><td colspan="8" class="empty">Yaklaşan rezervasyon yok.</td></tr>{% endfor %}
 </table>
-<p class="lbl" style="margin:14px 0 0">İptal kaydına sebep ("Diğer") ve iptali yapan Manager yazılır. Başlamış rezervasyon iptal edilemez.</p></div>
+<p class="lbl" style="margin:14px 0 0">İptal kaydına sebep ("Tesis kararı") ve iptali yapan Manager yazılır. Başlamış rezervasyon iptal edilemez.</p></div>
 {% endblock %}
