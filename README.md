@@ -1,7 +1,7 @@
 # SetPoint – Tennis Court Booking Database
 
 Haliç Üniversitesi · Database Systems I · Lab 3
-Ekip: Miray Şahin, Meriç
+Ekip: Miray Şahin,Enes Meriç Tükenmez
 
 MySQL 8.4 üzerinde tek bir tenis tesisinin rezervasyon sistemi ve canlı MySQL'e bağlı web uygulaması: rezervasyon ve katılımcılar, fatura (boşluksuz sıralı numara, fiyat kopyası, KDV), ödeme, iptal, iade, bakım blokları, personel rolleri, KVKK maskeleme ve anonimleştirme.
 
